@@ -310,10 +310,9 @@
     const statusInMore = !d.id;
     const statusField = '<div role="group" aria-labelledby="stl" class="field"><span id="stl" class="lbl">สถานะ</span><div class="seg">' + seg + '</div></div>';
     const moreHint = statusInMore && d.status !== 'keep' ? '<span class="xs" style="font-weight:600">ตั้งสถานะไว้: ' + STATUS_SHORT[d.status] + '</span>' : '';
-    const more = '<button type="button" class="btn tint block" style="justify-content:space-between;text-align:left;border-radius:16px" data-act="formMore" aria-expanded="' + ui.more + '"><span style="display:flex;flex-direction:column"><span>ตัวเลือกเพิ่มเติม · ' + (statusInMore ? 'สถานะ ' : '') + 'เตือนล่วงหน้า ช่องทางจ่าย ลิงก์ยกเลิก บันทึก</span>' + moreHint + '</span>' + icon(ui.more ? 'chevU' : 'chevD', 's') + '</button>' +
+    const more = '<button type="button" class="btn tint block" style="justify-content:space-between;text-align:left;border-radius:16px" data-act="formMore" aria-expanded="' + ui.more + '"><span style="display:flex;flex-direction:column"><span>ตัวเลือกเพิ่มเติม · ' + (statusInMore ? 'สถานะ ' : '') + 'เตือนล่วงหน้า ลิงก์ยกเลิก บันทึก</span>' + moreHint + '</span>' + icon(ui.more ? 'chevU' : 'chevD', 's') + '</button>' +
       (ui.more ? '<div class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">' + (statusInMore ? statusField : '') +
         '<div class="field"><div class="row" style="justify-content:space-between"><span class="lbl">เตือนล่วงหน้า (สูงสุด 5 ค่า)</span><span class="xs mute num">' + d.remind.length + ' / 5</span></div><div class="tags">' + tags + (d.remind.length < 5 ? '<button type="button" class="tagbtn" data-act="remAdd">' + icon('plus', 's') + 'เพิ่มวัน</button>' : '') + '</div></div>' +
-        f('channel', 'ช่องทางจ่าย', '<input id="f-channel" data-f="channel" type="text" maxlength="200" autocomplete="off" value="' + val(d.channel) + '">', '· พิมพ์ชื่อเท่านั้น ไม่ใส่เลขบัตร') +
         f('cancelUrl', 'ลิงก์หน้ายกเลิก', '<input id="f-cancelUrl" data-f="cancelUrl" type="url" inputmode="url" maxlength="2000" autocomplete="off" value="' + val(d.cancelUrl) + '">', '· ต้องขึ้นต้น https://') +
         f('startedAt', 'เริ่มใช้เมื่อ', '<input id="f-startedAt" data-f="startedAt" type="date" value="' + val(d.startedAt) + '">') +
         f('note', 'บันทึกเพิ่มเติม', '<textarea id="f-note" data-f="note" rows="3" maxlength="2000">' + esc(d.note) + '</textarea>') + '</div>' : '');
@@ -323,7 +322,7 @@
       '<div class="grid2" style="gap:12px">' + f('amount', 'ราคา (บาท) <span style="color:var(--bad)">*</span>', '<input id="f-amount" class="mono" data-f="amount" type="text" inputmode="decimal" placeholder="199" value="' + val(d.amount) + '">') +
       f('cycle', 'รอบการหัก <span style="color:var(--bad)">*</span>', '<select id="f-cycle" data-f="cycle">' + L.CYCLES.map(c => '<option value="' + c + '"' + (d.cycle === c ? ' selected' : '') + '>' + ({ week: 'รายสัปดาห์', month: 'รายเดือน', quarter: 'ราย 3 เดือน', year: 'รายปี' })[c] + '</option>').join('') + '</select>') + '</div>' +
       f('date', 'วันหักตั้งต้น <span style="color:var(--bad)">*</span>', '<input id="f-date" data-f="date" type="date" value="' + val(d.date) + '">', '· ใส่ครั้งถัดไปหรือครั้งล่าสุดก็ได้ วัน 29–31 ระบบจัดการสิ้นเดือนให้') +
-      catPicker(d) +
+      catPicker(d) + chanPicker(d) +
       (statusInMore ? '' : statusField) +
       '<div class="switchrow"><div style="display:flex;flex-direction:column"><span id="trl" class="lbl">ช่วงทดลองฟรี</span><span class="xs mute">' + (d.trial ? 'วันหักตั้งต้นคือวันที่เริ่มหักจริง · เตือน 3 วัน 1 วัน และวันหัก' : 'ปิดอยู่ ใช้ค่าเตือนปกติ 1 วัน') + '</span></div><button type="button" class="sw" role="switch" aria-checked="' + d.trial + '" aria-labelledby="trl" data-act="formTrial"><span></span></button></div>' +
       more + (d.error ? '<div class="err" role="alert" id="formErr">' + esc(d.error) + '</div>' : '') + '</div>';
@@ -339,6 +338,15 @@
       quick.map(k => tile(k, sel === k)).join('') + (extra ? tile(extra, true) : '') +
       '<button type="button" class="ctile" id="f-category" data-act="catOpen" aria-haspopup="dialog" aria-label="ดูหมวดหมู่ทั้งหมด"><span class="cat more">' + icon('c_other') + '</span><span class="cl">' + (extra ? 'หมวดอื่น' : 'ดูทั้งหมด') + '</span></button></div></div>';
   }
+  // ช่องทางจ่าย: ปุ่มเลือกเร็ว (ใส่ชื่อลงช่องข้อความ) + พิมพ์เองต่อท้ายได้ เช่น "บัตรเครดิต KBank" ; เก็บเป็นข้อความเดียวในฟิลด์ channel (ไม่เปลี่ยน schema)
+  const CHAN_QUICK = ['บัตรเครดิต', 'บัตรเดบิต', 'พร้อมเพย์/โอน', 'TrueMoney', 'หักผ่านค่าโทร', 'App Store/Google Play'];
+  function chanPicker(d) {
+    const cur = (d.channel || '').trim();
+    const chips = CHAN_QUICK.map(c => '<button type="button" class="tagbtn' + (cur === c ? ' on' : '') + '" data-act="chanPick" data-v="' + esc(c) + '" aria-pressed="' + (cur === c) + '">' + esc(c) + '</button>').join('');
+    return '<div class="field" role="group" aria-labelledby="chl"><span id="chl" class="lbl">ช่องทางจ่าย <span class="hint">· ไม่บังคับ</span></span><div class="tags">' + chips + '</div>' +
+      '<input id="f-channel" data-f="channel" type="text" maxlength="200" autocomplete="off" placeholder="หรือพิมพ์เอง เช่น บัตรเครดิต KBank" value="' + esc(d.channel) + '" aria-label="ช่องทางจ่าย พิมพ์เอง">' +
+      '<span class="hint">พิมพ์ชื่อเท่านั้น ไม่ใส่เลขบัตร/เลขบัญชี</span></div>';
+  }
   function saveDraft() {
     const d = ui.draft; if (!d) return;
     if (state.readOnly) { d.error = 'อยู่ในโหมดอ่านอย่างเดียว บันทึกไม่ได้'; render(); return; }
@@ -353,7 +361,7 @@
     if (!r.item) {
       const label = { name: 'ชื่อบริการ', amount: 'ราคา', date: 'วันหัก', cycle: 'รอบ', status: 'สถานะ', channel: 'ช่องทางจ่าย', cancelUrl: 'ลิงก์ยกเลิก', note: 'บันทึก', startedAt: 'วันเริ่มใช้', remindDaysBefore: 'เตือนล่วงหน้า' };
       d.error = 'กรอกไม่ครบหรือไม่ถูกต้อง: ' + r.errors.map(x => (label[x.field] || x.field) + ' ' + x.msg).join(' · ');
-      if (r.errors.some(x => ['channel', 'cancelUrl', 'note', 'startedAt', 'remindDaysBefore'].indexOf(x.field) >= 0)) ui.more = true;
+      if (r.errors.some(x => ['cancelUrl', 'note', 'startedAt', 'remindDaysBefore'].indexOf(x.field) >= 0)) ui.more = true;
       render(); const el = $('f-' + r.errors[0].field); if (el) el.focus(); else { const er = $('formErr'); if (er) er.scrollIntoView({ block: 'center' }); }
       return;
     }
@@ -659,6 +667,7 @@
       openOverlay('<div class="row" style="gap:10px">' + catTile(key, false) + '<div style="min-width:0"><h2 id="dlgT">' + esc(catName(key)) + '</h2><p class="xs mute">' + esc(R.where) + ' · รวม ' + money(tot, 0) + ' · ' + cnt + ' ครั้ง</p></div></div>' +
         '<div class="list" style="margin:4px 0">' + list + '</div><button class="btn ghost block" data-act="close">ปิด</button>');
     },
+    chanPick: el => { if (!ui.draft) return; const v = el.dataset.v; ui.draft.channel = (ui.draft.channel || '').trim() === v ? '' : v; render(); },
     themeSet: el => { if (window.SWTheme) window.SWTheme.set(el.dataset.v); render(); },
     repMode: el => { ui.rep.mode = el.dataset.v; render(); },
     repPrev: () => repMove(-1), repNext: () => repMove(1),
