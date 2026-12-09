@@ -1,5 +1,5 @@
 'use strict';
-// ตัวเตือนบริการรายเดือน (PWA) — ส่วนติดต่อผู้ใช้
+// แจ้งเตือนบริการรายเดือน (PWA) — ส่วนติดต่อผู้ใช้
 // ตรรกะทั้งหมดอยู่ใน logic.js (SWLogic) ไฟล์นี้ทำแค่แสดงผลและเชื่อมปุ่ม
 // ข้อมูลจากไฟล์นำเข้าไม่น่าเชื่อถือ: ทุกค่าที่ใส่ลง innerHTML ต้องผ่าน esc() เสมอ
 (function () {
@@ -159,7 +159,7 @@
       (list.length ? '<div class="list">' + list.map(x => itemRow(x)).join('') + '</div>' : '<div class="list"><div class="empty">ไม่มีรายการในหมวดนี้</div></div>') + arc;
   }
   function viewWelcome() {
-    return noticesHtml() + '<div class="center-col" style="padding-top:24px"><img class="logo" src="icons/icon-192.png" alt="" width="88" height="88"><div><h1>ตัวเตือนบริการรายเดือน</h1><p class="mute" style="margin-top:4px">จดบริการที่ถูกหักเงินประจำ จะได้รู้ว่าเดือนนี้เสียเท่าไร อะไรจะหักเร็วๆ นี้ และอันไหนควรยกเลิก</p></div>' +
+    return noticesHtml() + '<div class="center-col" style="padding-top:24px"><img class="logo" src="icons/icon-192.png" alt="" width="88" height="88"><div><h1>แจ้งเตือนบริการรายเดือน</h1><p class="mute" style="margin-top:4px">จดบริการที่ถูกหักเงินประจำ จะได้รู้ว่าเดือนนี้เสียเท่าไร อะไรจะหักเร็วๆ นี้ และอันไหนควรยกเลิก</p></div>' +
       '<div class="steps card" style="padding:16px"><div class="step"><span class="n">1</span><span>จดบริการที่นึกออก (ชื่อ ราคา วันหัก)</span></div><div class="step"><span class="n">2</span><span>เช็กบิลบัตรหรือมือถือย้อนหลัง 2 เดือน เพื่อหาบริการที่ลืม</span></div><div class="step"><span class="n">3</span><span>ตั้งสถานะ ใช้อยู่ / ควรทบทวน / จะยกเลิก</span></div></div>' +
       '<a class="btn primary block" href="#/add">เพิ่มบริการแรก</a><button type="button" class="btn tint block" data-act="importPick">นำเข้าไฟล์สำรอง</button>' +
       '<p class="xs mute" style="display:flex;gap:6px;align-items:flex-start;text-align:left">' + icon('shield', 's') + '<span>ไม่มีบัญชี ไม่มีเซิร์ฟเวอร์ ไม่เก็บสถิติการใช้งาน ข้อมูลอยู่ในเครื่องนี้เท่านั้น</span></p></div>';
