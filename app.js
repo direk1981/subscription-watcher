@@ -16,6 +16,8 @@
   const UNIT = { week: 'สัปดาห์', month: 'เดือน', quarter: '3 เดือน', year: 'ปี' };
   const money = (n, max) => '฿' + Number(n).toLocaleString('th-TH', { maximumFractionDigits: max == null ? 2 : max });
   const shortDate = iso => { const p = L.parseISO(iso); return p.d + ' ' + MONTHS_SHORT[p.m - 1]; };
+  // แสดงชื่อโดเมนบนปุ่มลิงก์ยกเลิก: ไฟล์สำรองที่ได้มาจากคนอื่นอาจใส่ลิงก์หลอกลวง ผู้ใช้จะได้เห็นปลายทางก่อนกด
+  const hostOf = u => { try { return new URL(u).hostname; } catch (e) { return ''; } };
   const safeUrl = u => { const s = String(u || '').trim(); return /^https?:\/\/\S+$/i.test(s) ? s : null; };
 
   // ---------- ไอคอน (เส้นล้วน ไม่ใช้ emoji) ----------
@@ -230,7 +232,7 @@
       '<dl class="stats">' + stat('ต่อปี', money(x.mcost * 12, 0)) + stat('ช่องทางจ่าย', x.channel ? esc(x.channel) : '—') + stat('เตือนล่วงหน้า', esc(remind)) +
       stat('เริ่มใช้', x.startedAt ? esc(shortDate(x.startedAt) + ' ' + (L.parseISO(x.startedAt).y + 543)) : '—') + '</dl>' +
       (x.note ? '<section class="card" aria-labelledby="ntT"><h2 id="ntT" class="xs mute" style="font-size:12px;line-height:16px">บันทึก</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(x.note) + '</p></section>' : '') +
-      (url ? '<a class="btn tint block" style="justify-content:space-between;min-height:48px;border-radius:16px" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"><span>เปิดหน้ายกเลิกของบริการ</span>' + icon('ext', 's') + '</a>'
+      (url ? '<a class="btn tint block" style="justify-content:space-between;min-height:48px;border-radius:16px" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"><span>เปิดหน้ายกเลิก · ' + esc(hostOf(url)) + '</span>' + icon('ext', 's') + '</a>'
         : x.cancelUrl ? '<div class="card sm" style="overflow-wrap:anywhere"><span class="xs mute">ลิงก์ยกเลิก (ไม่ใช่ลิงก์เว็บ จึงไม่ทำเป็นปุ่ม)</span><br>' + esc(x.cancelUrl) + '</div>' : '') +
       ask + (cancelled ? '' : '<button type="button" class="btn bad block" data-act="itemDone">ยกเลิกบริการแล้ว (ย้ายออกจากยอดรวม)</button>') +
       '<button type="button" class="btn ghost block" data-act="itemDelete">ลบรายการนี้</button>';
@@ -315,7 +317,7 @@
       '<section class="card" style="border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:10px"><div class="pills">' + itemPills(cur) + '</div><h2 style="font-size:20px;line-height:28px;overflow-wrap:anywhere">' + esc(cur.name) + '</h2>' +
       '<div class="row" style="justify-content:space-between;align-items:flex-end"><div class="sm mute">หักครั้งถัดไป<br><b style="color:var(--ink)">' + esc(L.fmtThai(cur.nxt)) + '</b> · ' + whenText(cur.days) + '</div><div style="text-align:right"><div class="num" style="font-size:24px;line-height:30px">' + money(cur.amount) + '</div><div class="xs mute">/' + UNIT[cur.cycle] + '</div></div></div>' +
       '<div class="card" style="background:var(--soft);border:none;padding:10px 14px"><span class="sm mute">คิดเป็น</span> <span class="num">' + money(cur.mcost * 12, 0) + '/ปี</span> <span class="sm mute">· ' + (cur.lastReviewedAt ? 'ทบทวนล่าสุด ' + esc(L.fmtThai(cur.lastReviewedAt)) : 'ยังไม่เคยทบทวน') + '</span></div>' +
-      (cur.note ? '<p class="sm" style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(cur.note) + '</p>' : '') + (url ? '<a class="btn tint" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">เปิดหน้ายกเลิก ' + icon('ext', 's') + '</a>' : '') + '</section>' +
+      (cur.note ? '<p class="sm" style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(cur.note) + '</p>' : '') + (url ? '<a class="btn tint" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">เปิดหน้ายกเลิก · ' + esc(hostOf(url)) + ' ' + icon('ext', 's') + '</a>' : '') + '</section>' +
       '<h2 style="text-align:center">ยังใช้ ' + esc(cur.name) + ' อยู่ไหม?</h2><div class="grid2 ask"><button type="button" class="opt" data-act="rvKeep"><span style="font-weight:600;font-size:15px">ใช้ต่อ</span><small>บันทึกว่าตรวจแล้ววันนี้</small></button><button type="button" class="opt no" data-act="rvCancel"><span style="font-weight:600;font-size:15px">จะยกเลิก</span><small>ทำเครื่องหมายไว้ก่อน</small></button></div>' +
       '<button type="button" class="btn ghost block" data-act="rvSkip">ข้ามไปก่อน</button>';
   }
@@ -351,7 +353,9 @@
     const h = (location.hash || '#/').replace(/^#/, '');
     const p = h.split('/').filter(Boolean);
     const seg = p[0] || 'home';
-    return { name: seg === 'item' || seg === 'edit' || seg === 'add' || seg === 'review' || seg === 'calendar' || seg === 'settings' || seg === 'install' ? seg : 'home', id: p[1] ? decodeURIComponent(p[1]) : null };
+    let id = null;
+    if (p[1]) { try { id = decodeURIComponent(p[1]); } catch (e) { id = ''; } } // ลิงก์เพี้ยน (% ผิดรูป) ต้องไม่ทำให้แอปพัง
+    return { name: seg === 'item' || seg === 'edit' || seg === 'add' || seg === 'review' || seg === 'calendar' || seg === 'settings' || seg === 'install' ? seg : 'home', id };
   }
   let curRoute = parseRoute();
   function render() {
@@ -518,6 +522,10 @@
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
     window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').then(() => { if (curRoute.name === 'install') render(); }).catch(() => { /* ไม่รองรับ = ใช้แบบเว็บปกติ */ }); });
   }
+
+  // กัน clickjacking (GitHub Pages ตั้ง header X-Frame-Options เองไม่ได้): ถ้าถูกฝังในเฟรมของเว็บอื่น ให้ไม่แสดงแอป
+  let framed = false; try { framed = window.top !== window.self; } catch (e) { framed = true; }
+  if (framed) { document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif">แอปนี้ไม่เปิดในเฟรมของเว็บอื่น เปิดจากลิงก์โดยตรงแทน</p>'; return; }
 
   render();
 })();
