@@ -13,7 +13,7 @@
   const KEY_V1 = 'subscription-watcher-v1';
   const KEY_V2 = 'subscription-watcher-v2';
   const CYCLES = ['week', 'month', 'quarter', 'year'];
-  const STATUSES = ['keep', 'review', 'cancel'];
+  const STATUSES = ['keep', 'cancel']; // สถานะ "review" (ควรทบทวน) ถูกเอาออกแล้ว ; ข้อมูล/ไฟล์สำรองเก่าที่มี review จะถูกแปลงเป็น keep ตอนอ่าน (ดู validateItem)
   // หมวดหมู่ (ฟิลด์เสริม category; ไม่ใส่ = null) รายการนี้ตายตัว ผู้ใช้เพิ่มหมวดเองยังไม่ได้
   // ไม่เพิ่ม SCHEMA_VERSION: ฟิลด์เสริมที่เวอร์ชันเก่าไม่รู้จักจะถูกข้ามเฉยๆ ไม่ทำให้เปิดไฟล์ไม่ได้
   const CATEGORIES = [
@@ -113,6 +113,7 @@
     if (isValidISODate(raw.date)) it.date = raw.date; else bad('date', 'ต้องเป็นวันที่จริงรูปแบบ YYYY-MM-DD');
 
     if (raw.status == null) it.status = 'keep';
+    else if (raw.status === 'review') it.status = 'keep'; // ของเก่า: ควรทบทวน -> ใช้อยู่
     else if (STATUSES.indexOf(raw.status) >= 0) it.status = raw.status;
     else bad('status', 'ต้องเป็น ' + STATUSES.join(' / '));
 
@@ -313,7 +314,7 @@
 
   // ---------- CSV ----------
   const CYCLE_TH = { week: 'สัปดาห์', month: 'เดือน', quarter: '3 เดือน', year: 'ปี' };
-  const STATUS_TH = { keep: 'ใช้อยู่ คุ้ม', review: 'ควรทบทวน', cancel: 'จะยกเลิก' };
+  const STATUS_TH = { keep: 'ใช้อยู่ คุ้ม', cancel: 'จะยกเลิก' };
   function csvCell(v) {
     let s = String(v == null ? '' : v);
     if (/^[=+@\t\r]/.test(s) || (/^-/.test(s) && isNaN(Number(s)))) s = "'" + s; // กันสูตร Excel

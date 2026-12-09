@@ -12,7 +12,7 @@
 
   const MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   const MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
-  const STATUS_SHORT = { keep: 'ใช้อยู่', review: 'ควรทบทวน', cancel: 'จะยกเลิก' };
+  const STATUS_SHORT = { keep: 'ใช้อยู่', cancel: 'จะยกเลิก' };
   const UNIT = { week: 'สัปดาห์', month: 'เดือน', quarter: '3 เดือน', year: 'ปี' };
   const money = (n, max) => '฿' + Number(n).toLocaleString('th-TH', { maximumFractionDigits: max == null ? 2 : max });
   const shortDate = iso => { const p = L.parseISO(iso); return p.d + ' ' + MONTHS_SHORT[p.m - 1]; };
@@ -54,7 +54,7 @@
   const catName = k => L.CATEGORY_NAME[k] || 'ยังไม่ระบุหมวด';
   const catTile = (k, sm) => { const m = CAT[catKey(k)]; return '<span class="cat' + (sm ? ' sm' : '') + '" style="background:' + m.c + ';color:' + m.ink + '">' + icon('c_' + catKey(k)) + '</span>'; };
   const icon = (k, cls) => '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[k] + '"/></svg>';
-  const SHAPE = { keep: 'M4 0a4 4 0 100 8 4 4 0 000-8z', review: 'M4 .5L8 7.5H0z', cancel: 'M.5 .5h7v7h-7z' };
+  const SHAPE = { keep: 'M4 0a4 4 0 100 8 4 4 0 000-8z', cancel: 'M.5 .5h7v7h-7z' };
   const shape = (s, fill) => '<svg viewBox="0 0 8 8" aria-hidden="true"><path d="' + SHAPE[s] + '" ' + (fill ? 'fill="' + fill + '"' : 'class="sk-' + s + '"') + '/></svg>';
 
   // ---------- storage ----------
@@ -74,7 +74,8 @@
     if (!r.ok && r.error !== 'readOnly' && !notices.some(n => n.type === 'save-failed')) notices.push({ id: 'savefail', type: 'save-failed', msg: r.error });
     return r.ok;
   }
-  function clearUndo() { undoSnapshot = null; notices = notices.filter(n => n.type !== 'import-done'); }
+  let wipeSnapshot = null; // สำเนาข้อความดิบของข้อมูลที่เพิ่งล้าง (อยู่ในหน่วยความจำเท่านั้น) เพื่อให้กด "เลิกทำ" ได้จนกว่าจะทำอย่างอื่นหรือรีเฟรชหน้า
+  function clearUndo() { undoSnapshot = null; wipeSnapshot = null; notices = notices.filter(n => n.type !== 'import-done' && n.type !== 'wipe-done'); }
 
   // ---------- สถานะหน้าจอ ----------
   const ui = { filter: 'all', sort: 'date', arch: false, calMonth: null, calSel: undefined, rep: { mode: 'month', ym: null, y: null }, rq: null, draft: null, more: false, installTab: 'android', prev: '' };
@@ -122,6 +123,7 @@
     if (n.type === 'no-storage') return '<div class="notice error" role="alert"><div class="tx"><b>เบราว์เซอร์นี้เก็บข้อมูลถาวรไม่ได้</b>อาจเป็นโหมดส่วนตัว ข้อมูลจะหายเมื่อปิดหน้านี้ ให้สำรองข้อมูลก่อนปิด</div></div>';
     if (n.type === 'save-failed') return '<div class="notice error" role="alert"><div class="tx"><b>บันทึกลงเครื่องไม่สำเร็จ</b>(' + esc(n.msg) + ') ให้สำรองข้อมูลเก็บไว้ก่อน</div>' + dis + '</div>';
     if (n.type === 'import-done') return '<div class="notice info" role="status"><div class="tx">' + esc(n.msg) + '</div><div class="stack">' + (undoSnapshot ? '<button class="btn" data-act="undoImport">เลิกทำ</button>' : '') + dis + '</div></div>';
+    if (n.type === 'wipe-done') return '<div class="notice info" role="status"><div class="tx"><b>ล้างข้อมูลทั้งหมดแล้ว</b>เครื่องนี้ไม่เหลือข้อมูลของแอปแล้ว</div><div class="stack">' + (wipeSnapshot ? '<button class="btn" data-act="undoWipe">เลิกทำ</button>' : '') + dis + '</div></div>';
     return '';
   }
   function noticesHtml() {
@@ -163,11 +165,11 @@
     const soonSum = soon.reduce((s, x) => s + x.amount, 0);
     const toRev = act.filter(x => x.status !== 'keep');
     const revCost = toRev.reduce((s, x) => s + x.mcost, 0);
-    const cnt = { all: act.length, keep: act.filter(x => x.status === 'keep').length, review: act.filter(x => x.status === 'review').length, cancel: act.filter(x => x.status === 'cancel').length };
+    const cnt = { all: act.length, keep: act.filter(x => x.status === 'keep').length, cancel: act.filter(x => x.status === 'cancel').length };
     let list = act.filter(x => ui.filter === 'all' || x.status === ui.filter);
-    const order = { cancel: 0, review: 1, keep: 2 };
+    const order = { cancel: 0, keep: 1 };
     list.sort((a, b) => ui.sort === 'cost' ? b.mcost - a.mcost : ui.sort === 'status' ? (order[a.status] - order[b.status]) || (a.days - b.days) : a.days - b.days);
-    const chips = [['all', 'ทั้งหมด'], ['keep', 'ใช้อยู่'], ['review', 'ทบทวน'], ['cancel', 'ยกเลิก']].map(([k, l]) =>
+    const chips = [['all', 'ทั้งหมด'], ['keep', 'ใช้อยู่'], ['cancel', 'จะยกเลิก']].map(([k, l]) =>
       '<button type="button" class="chip" data-act="filter" data-v="' + k + '" aria-pressed="' + (ui.filter === k) + '">' + l + ' <span class="n">' + cnt[k] + '</span></button>').join('');
     // ยอดที่ต้องจ่ายจริงของเดือนปัจจุบัน (เปลี่ยนเองเมื่อขึ้นเดือนใหม่ เพราะคำนวณจากวันนี้ทุกครั้งที่แสดง)
     const tNow = today(), [cy, cm] = tNow.split('-').map(Number), mFirst = L.toISO(cy, cm, 1), mLast = L.toISO(cy, cm, L.daysInMonth(cy, cm));
@@ -177,7 +179,7 @@
     const hero = '<section class="hero" aria-label="สรุปค่าใช้จ่าย"><div><div class="lab">ต่อเดือน (เฉลี่ย)</div><div class="big">' + money(total, 0) + '</div><div class="sub">' + money(total * 12, 0) + ' ต่อปี · ' + act.length + ' บริการ</div></div>' + monthBox +
       (soon.length ? '<div class="box warnbox"><b>หักภายใน 7 วัน ' + soon.length + ' รายการ</b><span class="num">' + money(soonSum, 0) + '</span></div>'
         : '<div class="box"><b>ไม่มีรายการหักใน 7 วันนี้</b></div>') +
-      (toRev.length ? '<a class="box link" href="#/review"><div><b>ลังเล/จะยกเลิก ' + toRev.length + ' รายการ</b><div class="xs">≈ ' + money(revCost, 0) + '/เดือน · ทบทวนทีละรายการ</div></div>' + icon('right', 's') + '</a>' : '') + '</section>';
+      (toRev.length ? '<a class="box link" href="#/review"><div><b>จะยกเลิก ' + toRev.length + ' รายการ</b><div class="xs">≈ ' + money(revCost, 0) + '/เดือน · ทบทวนทีละรายการ</div></div>' + icon('right', 's') + '</a>' : '') + '</section>';
     const arc = arch.length ? '<button type="button" class="disc" data-act="arch" aria-expanded="' + ui.arch + '"><span>ยกเลิกแล้ว (' + arch.length + ')</span>' + icon(ui.arch ? 'chevU' : 'chevD', 's') + '</button>' +
       (ui.arch ? '<div class="list">' + arch.map(x => itemRow(x, true)).join('') + '</div>' : '') : '';
     return '<header class="head"><div class="t"><h1>บริการของฉัน</h1><p class="sm mute">ข้อมูลอยู่ในเครื่องนี้เท่านั้น</p></div><a class="btn add" href="#/add">' + icon('plus', 's') + ' เพิ่ม</a></header>' +
@@ -187,7 +189,7 @@
   }
   function viewWelcome() {
     return noticesHtml() + '<div class="center-col" style="padding-top:24px"><img class="logo" src="icons/icon-192.png" alt="" width="88" height="88"><div><h1>แจ้งเตือนบริการรายเดือน</h1><p class="mute" style="margin-top:4px">จดบริการที่ถูกหักเงินประจำ จะได้รู้ว่าเดือนนี้เสียเท่าไร อะไรจะหักเร็วๆ นี้ และอันไหนควรยกเลิก</p></div>' +
-      '<div class="steps card" style="padding:16px"><div class="step"><span class="n">1</span><span>จดบริการที่นึกออก (ชื่อ ราคา วันหัก)</span></div><div class="step"><span class="n">2</span><span>เช็กบิลบัตรหรือมือถือย้อนหลัง 2 เดือน เพื่อหาบริการที่ลืม</span></div><div class="step"><span class="n">3</span><span>ตั้งสถานะ ใช้อยู่ / ควรทบทวน / จะยกเลิก</span></div></div>' +
+      '<div class="steps card" style="padding:16px"><div class="step"><span class="n">1</span><span>จดบริการที่นึกออก (ชื่อ ราคา วันหัก)</span></div><div class="step"><span class="n">2</span><span>เช็กบิลบัตรหรือมือถือย้อนหลัง 2 เดือน เพื่อหาบริการที่ลืม</span></div><div class="step"><span class="n">3</span><span>ตั้งสถานะ ใช้อยู่ / จะยกเลิก</span></div></div>' +
       '<a class="btn primary block" href="#/add">เพิ่มบริการแรก</a><button type="button" class="btn tint block" data-act="importPick">นำเข้าไฟล์สำรอง</button>' +
       '<p class="xs mute" style="display:flex;gap:6px;align-items:flex-start;text-align:left">' + icon('shield', 's') + '<span>ไม่มีบัญชี ไม่มีเซิร์ฟเวอร์ ไม่เก็บสถิติการใช้งาน ข้อมูลอยู่ในเครื่องนี้เท่านั้น</span></p></div>';
   }
@@ -218,7 +220,7 @@
     if (ui.calSel === undefined) ui.calSel = inThis ? t : null;
     const sel = ui.calSel;
     const off = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), dim = L.daysInMonth(y, m), rows = Math.ceil((off + dim) / 7);
-    const rank = { keep: 1, review: 2, cancel: 3 };
+    const rank = { keep: 1, cancel: 2 };
     let cells = '';
     for (let i = 0; i < rows * 7; i++) {
       const dnum = i - off + 1, out = dnum < 1 || dnum > dim, col = i % 7;
@@ -247,7 +249,7 @@
         return '<div class="ghead"><span>' + p.d + ' ' + MONTHS_SHORT[p.m - 1] + ' (' + WEEKDAY_FULL[wd] + ')' + (d === t ? ' · วันนี้' : '') + '</span><span class="num">' + money(sumOf(byDay[d]), 0) + '</span></div>' + byDay[d].map(row).join('');
       }).join('');
     }
-    const legend = '<div class="legend"><span><i style="width:12px;height:12px;border-radius:4px;background:var(--accent);display:inline-block"></i>วันนี้</span><span>' + shape('keep') + 'ใช้อยู่</span><span>' + shape('review') + 'ควรทบทวน</span><span>' + shape('cancel') + 'จะยกเลิก</span></div>';
+    const legend = '<div class="legend"><span><i style="width:12px;height:12px;border-radius:4px;background:var(--accent);display:inline-block"></i>วันนี้</span><span>' + shape('keep') + 'ใช้อยู่</span><span>' + shape('cancel') + 'จะยกเลิก</span></div>';
     const sumcol = (lab, v, cls) => '<div class="sc"><span class="xs mute">' + lab + '</span><b class="num ' + (cls || '') + '">' + money(v, 0) + '</b></div>';
     return '<header class="head"><div class="t"><h1>ปฏิทินวันหักเงิน</h1><p class="sm mute">เขตเวลา Asia/Bangkok</p></div></header>' +
       '<section class="card cal" aria-label="ปฏิทินเดือน' + MONTHS_FULL[m - 1] + '"><div class="hd"><button type="button" class="icon-btn soft" data-act="calPrev" aria-label="เดือนก่อนหน้า">' + icon('left', 's') + '</button>' +
@@ -302,13 +304,13 @@
     if (!ui.draft || ui.draft.id !== (id || null)) { ui.draft = newDraft(id); ui.more = false; }
     const d = ui.draft;
     if (!d) return headBack('#/', 'ไม่พบรายการ', '') + '<div class="card empty">รายการนี้ถูกลบไปแล้ว</div>';
-    const seg = ['keep', 'review', 'cancel'].map(k => '<button type="button" class="' + k + '" data-act="formStatus" data-v="' + k + '" aria-pressed="' + (d.status === k) + '">' + STATUS_SHORT[k] + '</button>').join('');
+    const seg = ['keep', 'cancel'].map(k => '<button type="button" class="' + k + '" data-act="formStatus" data-v="' + k + '" aria-pressed="' + (d.status === k) + '">' + STATUS_SHORT[k] + '</button>').join('');
     const tags = d.remind.map(n => '<button type="button" class="tagbtn on" data-act="remRemove" data-v="' + n + '" aria-label="ลบเตือน ' + (n === 0 ? 'วันที่หัก' : n + ' วันก่อน') + '">' + (n === 0 ? 'วันหัก' : n + ' วัน') + ' ' + icon('x', 's') + '</button>').join('');
     const f = (name, label, input, hint) => '<div class="field"><label for="f-' + name + '">' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label>' + input + '</div>';
     const val = v => esc(v);
     // หน้าเพิ่ม: สถานะเริ่มต้นคือ "ใช้อยู่" จึงย้ายปุ่มสถานะเข้าตัวเลือกเพิ่มเติม ; หน้าแก้ไขแสดงปุ่มสถานะตามเดิม
     const statusInMore = !d.id;
-    const statusField = '<div role="group" aria-labelledby="stl" class="field"><span id="stl" class="lbl">สถานะ</span><div class="seg">' + seg + '</div></div>';
+    const statusField = '<div role="group" aria-labelledby="stl" class="field"><span id="stl" class="lbl">สถานะ</span><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))">' + seg + '</div></div>';
     const moreHint = statusInMore && d.status !== 'keep' ? '<span class="xs" style="font-weight:600">ตั้งสถานะไว้: ' + STATUS_SHORT[d.status] + '</span>' : '';
     const more = '<button type="button" class="btn tint block" style="justify-content:space-between;text-align:left;border-radius:16px" data-act="formMore" aria-expanded="' + ui.more + '"><span style="display:flex;flex-direction:column"><span>ตัวเลือกเพิ่มเติม · ' + (statusInMore ? 'สถานะ ' : '') + 'เตือนล่วงหน้า ลิงก์ยกเลิก บันทึก</span>' + moreHint + '</span>' + icon(ui.more ? 'chevU' : 'chevD', 's') + '</button>' +
       (ui.more ? '<div class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">' + (statusInMore ? statusField : '') +
@@ -517,6 +519,7 @@
       '<section class="card" style="border-radius:20px;padding:4px 16px"><div class="row" style="justify-content:space-between;min-height:60px"><div style="display:flex;flex-direction:column"><span style="font-weight:600">งบรายเดือน</span><span class="xs mute">' + (state.budget ? money(state.budget, 0) + ' ต่อเดือน · ดูผลในหน้าสรุป' : 'ยังไม่ตั้ง (ไม่บังคับ)') + '</span></div><button type="button" class="btn tint" style="min-height:44px;padding:0 16px;font-size:13px" data-act="budgetEdit">' + (state.budget ? 'แก้ไข' : 'ตั้งงบ') + '</button></div></section>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px 8px" aria-labelledby="exT"><h2 id="exT" style="padding-top:12px">ส่งออกเป็นไฟล์</h2>' + row('ตาราง CSV', 'เปิดใน Excel ภาษาไทยไม่เพี้ยน', 'csv', 'ส่งออก') + '</section>' +
       '<a class="card" href="#/install" style="display:flex;align-items:center;justify-content:space-between;min-height:60px;border-radius:20px"><span style="display:flex;flex-direction:column"><span style="font-weight:600">ติดตั้งแอปและส่งความเห็น</span><span class="xs mute">เวอร์ชันทดสอบ ' + APP_VERSION + '</span></span>' + icon('right', 's') + '</a>' +
+      '<section class="card" style="border-radius:20px;padding:4px 16px;border-color:var(--bad)"><div class="row" style="justify-content:space-between;min-height:60px;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:600">ล้างข้อมูลทั้งหมด</span><span class="xs mute">ลบรายการ งบ และข้อมูลที่เก็บในเครื่องนี้ ย้อนคืนไม่ได้ (ไฟล์สำรองที่ดาวน์โหลดไว้ไม่ถูกลบ)</span></div><button type="button" class="btn bad" style="min-height:44px;padding:0 16px;font-size:13px;flex:none" data-act="wipeAsk">ล้าง</button></div></section>' +
       '<p class="xs mute" style="display:flex;gap:8px;align-items:flex-start;padding:0 8px">' + icon('shield', 's') + '<span>ไม่มีเซิร์ฟเวอร์ ไม่มีบัญชี ไม่เก็บสถิติการใช้งาน · วันที่คำนวณตามเขตเวลา Asia/Bangkok</span></p>';
   }
   function viewInstall() {
@@ -649,7 +652,7 @@
     filter: el => { ui.filter = el.dataset.v; render(); },
     arch: () => { ui.arch = !ui.arch; render(); },
     openSort: () => {
-      const o = [['date', 'วันหักใกล้สุดก่อน'], ['cost', 'ค่าใช้จ่ายต่อเดือนมากสุดก่อน'], ['status', 'สถานะ (ที่ควรทบทวนก่อน)']];
+      const o = [['date', 'วันหักใกล้สุดก่อน'], ['cost', 'ค่าใช้จ่ายต่อเดือนมากสุดก่อน'], ['status', 'สถานะ (จะยกเลิกก่อน)']];
       openOverlay('<h2 id="dlgT">เรียงลำดับ</h2><div role="radiogroup" aria-labelledby="dlgT" style="display:flex;flex-direction:column;gap:8px">' + o.map(([k, l]) => '<button type="button" class="opt-row" role="radio" aria-checked="' + (ui.sort === k) + '" data-act="setSort" data-v="' + k + '"><span>' + l + '</span>' + (ui.sort === k ? icon('check', 's') : '') + '</button>').join('') + '</div><button class="btn ghost block" data-act="close">ปิด</button>');
     },
     setSort: el => { ui.sort = el.dataset.v; closeOverlay(); render(); },
@@ -668,6 +671,29 @@
         '<div class="list" style="margin:4px 0">' + list + '</div><button class="btn ghost block" data-act="close">ปิด</button>');
     },
     chanPick: el => { if (!ui.draft) return; const v = el.dataset.v; ui.draft.channel = (ui.draft.channel || '').trim() === v ? '' : v; render(); },
+    wipeAsk: () => {
+      const n = state.items.length + state.quarantine.length, b = L.backupStatus(state, today());
+      openOverlay('<h2 id="dlgT">ล้างข้อมูลทั้งหมดในเครื่องนี้?</h2><p class="sm mute">จะลบ' + (n ? ' ' + n + ' รายการ' : 'ข้อมูล') + (state.budget ? ' งบรายเดือน' : '') + ' และสำเนาข้อมูลเก่าที่แอปเก็บไว้ ออกจากเครื่องนี้ ' + (state.lastBackupAt ? 'สำรองล่าสุด ' + esc(L.fmtThai(state.lastBackupAt)) + (b.due ? ' (นานแล้ว)' : '') : 'ยังไม่เคยสำรอง') + '</p>' +
+        '<p class="sm" style="color:var(--bad-fg);font-weight:600">ถ้าไม่มีไฟล์สำรอง จะกู้คืนไม่ได้ (เลิกทำได้เฉพาะทันทีหลังล้าง และหายไปเมื่อรีเฟรชหน้า)</p>' +
+        '<button class="btn tint block" data-act="wipeBackup">สำรองข้อมูลก่อน</button>' +
+        '<div class="grid2" style="margin-top:2px"><button class="btn" data-act="close">ยกเลิก</button><button class="btn danger" data-act="wipeGo">ล้างทั้งหมด</button></div>', {}, true);
+    },
+    wipeBackup: () => { doBackup(); },
+    wipeGo: () => {
+      closeOverlay(); clearUndo();
+      const snap = {};
+      try { if (storage) { const keys = []; for (let i = 0; i < storage.length; i++) { const k = storage.key(i); if (k && k.indexOf('subscription-watcher') === 0 && k !== 'subscription-watcher-theme') keys.push(k); } keys.forEach(k => { snap[k] = storage.getItem(k); storage.removeItem(k); }); } } catch (e) { toast('ล้างไม่สำเร็จ ลองใหม่อีกครั้ง'); render(); return; }
+      state = L.loadState({ getItem: () => null, setItem: () => { } }, today()).state; // เริ่มใหม่จากค่าว่างโดยไม่เขียนอะไรลงเครื่อง
+      wipeSnapshot = Object.keys(snap).length ? snap : null; ui.draft = null; ui.filter = 'all';
+      notices = notices.filter(n => n.type !== 'wipe-done'); notices.push({ id: 'wipe', type: 'wipe-done' });
+      toast('ล้างข้อมูลทั้งหมดแล้ว'); location.hash = '#/';
+      render();
+    },
+    undoWipe: () => {
+      if (!wipeSnapshot || !storage) return;
+      try { Object.keys(wipeSnapshot).forEach(k => { if (wipeSnapshot[k] != null) storage.setItem(k, wipeSnapshot[k]); }); } catch (e) { toast('เลิกทำไม่สำเร็จ'); return; }
+      const r = L.loadState(storage, today()); state = r.state; wipeSnapshot = null; notices = notices.filter(n => n.type !== 'wipe-done'); toast('กู้ข้อมูลคืนแล้ว'); render();
+    },
     themeSet: el => { if (window.SWTheme) window.SWTheme.set(el.dataset.v); render(); },
     repMode: el => { ui.rep.mode = el.dataset.v; render(); },
     repPrev: () => repMove(-1), repNext: () => repMove(1),
