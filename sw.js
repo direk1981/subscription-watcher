@@ -1,9 +1,9 @@
 'use strict';
 // Service worker: แคชไฟล์แอปทั้งหมดตอนติดตั้ง (cache-first) เพื่อเปิดออฟไลน์ได้
 // ทุกครั้งที่แก้ไฟล์ในแอป ให้เปลี่ยน VERSION เพื่อให้เครื่องผู้ใช้ดึงชุดใหม่
-const VERSION = 'sw-pwa-v5';
+const VERSION = 'sw-pwa-v26';
 const CACHE = 'subscription-watcher-' + VERSION;
-const FILES = ['./', './index.html', './app.css', './app.js', './logic.js', './manifest.webmanifest',
+const FILES = ['./', './index.html', './app.css', './app.js', './theme.js', './logic.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 
 // ดึงไฟล์ใหม่จากเซิร์ฟเวอร์จริงตอนติดตั้ง (cache: 'reload') ไม่ใช้แคช HTTP ของเบราว์เซอร์

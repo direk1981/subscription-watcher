@@ -14,6 +14,15 @@
   const KEY_V2 = 'subscription-watcher-v2';
   const CYCLES = ['week', 'month', 'quarter', 'year'];
   const STATUSES = ['keep', 'review', 'cancel'];
+  // หมวดหมู่ (ฟิลด์เสริม category; ไม่ใส่ = null) รายการนี้ตายตัว ผู้ใช้เพิ่มหมวดเองยังไม่ได้
+  // ไม่เพิ่ม SCHEMA_VERSION: ฟิลด์เสริมที่เวอร์ชันเก่าไม่รู้จักจะถูกข้ามเฉยๆ ไม่ทำให้เปิดไฟล์ไม่ได้
+  const CATEGORIES = [
+    { key: 'entertainment', name: 'บันเทิง' }, { key: 'music', name: 'เพลงและพอดแคสต์' }, { key: 'cloud', name: 'คลาวด์และแอป' },
+    { key: 'work', name: 'งานและธุรกิจ' }, { key: 'learn', name: 'เรียนรู้' }, { key: 'health', name: 'สุขภาพ' },
+    { key: 'telecom', name: 'โทรศัพท์และเน็ต' }, { key: 'other', name: 'อื่นๆ' }
+  ];
+  const CATEGORY_KEYS = CATEGORIES.map(c => c.key);
+  const CATEGORY_NAME = CATEGORIES.reduce((o, c) => { o[c.key] = c.name; return o; }, {});
   const BACKUP_WARN_DAYS = 30;
   const MAX_ROWS = 5000;
   const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -112,6 +121,9 @@
       else if (isStr(raw[f], 2000)) it[f] = raw[f];
       else bad(f, 'ต้องเป็นข้อความไม่เกิน 2000 ตัวอักษร');
     }
+    // หมวดหมู่เป็นแค่การจัดกลุ่ม: ค่าที่ไม่รู้จัก (เช่นมาจากเวอร์ชันใหม่กว่า) ถือเป็น "ไม่ระบุ" แทนที่จะทำให้ทั้งไฟล์นำเข้าไม่ได้
+    it.category = typeof raw.category === 'string' && CATEGORY_KEYS.indexOf(raw.category) >= 0 ? raw.category : null;
+
     if (raw.trial == null) it.trial = false;
     else if (typeof raw.trial === 'boolean') it.trial = raw.trial;
     else bad('trial', 'ต้องเป็น true/false');
@@ -134,6 +146,30 @@
     return errors.length ? { item: null, errors } : { item: it, errors };
   }
 
+  // งบรายเดือนรวม (บาท): ตัวเลข > 0 ไม่เกิน 1e9 ; ค่าอื่น = ไม่ตั้งงบ (null)
+  function validBudget(v) {
+    const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+    return typeof n === 'number' && isFinite(n) && n > 0 && n <= 1e9 ? n : null;
+  }
+
+  // ยอดหักจริงในช่วง [from, to] แยกตามหมวด (ไม่รวมรายการที่ยกเลิกแล้ว) ใช้วันหักชุดเดียวกับปฏิทิน
+  // คืน { total, count, rows:[{category|null, total, count}] } เรียงยอดมาก->น้อย (ยอดเท่ากันเรียงตามลำดับหมวด)
+  function sumByCategory(items, from, to) {
+    const map = new Map(); let total = 0, count = 0;
+    items.forEach(x => {
+      if (x.cancelledAt) return;
+      const n = occurrencesInRange(x.date, x.cycle, from, to).length;
+      if (!n) return;
+      const k = x.category && CATEGORY_KEYS.indexOf(x.category) >= 0 ? x.category : null;
+      const r = map.get(k) || { category: k, total: 0, count: 0 };
+      r.total += x.amount * n; r.count += n; map.set(k, r);
+      total += x.amount * n; count += n;
+    });
+    const ord = k => k === null ? 99 : CATEGORY_KEYS.indexOf(k);
+    const rows = Array.from(map.values()).sort((a, b) => (b.total - a.total) || (ord(a.category) - ord(b.category)));
+    return { total, count, rows };
+  }
+
   const describeRow = (raw, i) => 'รายการที่ ' + (i + 1) + (raw && typeof raw.name === 'string' && raw.name ? ' ("' + raw.name.slice(0, 30) + '")' : '');
 
   // แปลงรายการดิบทั้งชุด: ถูก => items, ผิด => bad[] (ไม่ทิ้งเงียบๆ)
@@ -153,7 +189,7 @@
   function buildBackup(state, now) {
     return JSON.stringify({
       app: 'subscription-watcher', schemaVersion: SCHEMA_VERSION,
-      exportedAt: (now || new Date()).toISOString(), items: state.items,
+      exportedAt: (now || new Date()).toISOString(), items: state.items, budget: validBudget(state.budget),
       quarantine: state.quarantine || [] // รายการที่อ่านไม่ได้ เก็บไว้ในไฟล์สำรองด้วย (ตอนนำเข้าจะไม่ถูกใช้)
     }, null, 2);
   }
@@ -161,10 +197,11 @@
   function parseBackup(text) {
     let data;
     try { data = JSON.parse(text); } catch (e) { return { ok: false, errors: ['ไฟล์ไม่ใช่ JSON ที่อ่านได้'] }; }
-    let rows, version = 1;
+    let rows, version = 1, budget = null;
     if (Array.isArray(data)) rows = data;
     else if (data && typeof data === 'object' && Array.isArray(data.items)) {
       rows = data.items;
+      budget = validBudget(data.budget);
       version = data.schemaVersion == null ? 1 : data.schemaVersion;
       if (!Number.isInteger(version) || version < 1) return { ok: false, errors: ['schemaVersion ไม่ถูกต้อง'] };
       if (version > SCHEMA_VERSION) return { ok: false, errors: ['ไฟล์นี้มาจากเวอร์ชันที่ใหม่กว่า (schemaVersion ' + version + ') เปิดด้วยเวอร์ชันนี้ไม่ได้'] };
@@ -177,9 +214,10 @@
       if (bad.length > 10) errors.push('...และอีก ' + (bad.length - 10) + ' รายการที่ผิด');
       return { ok: false, errors, totalBad: bad.length };
     }
-    return { ok: true, items, version };
+    return { ok: true, items, version, budget };
   }
-  const contentKey = it => JSON.stringify(Object.assign({}, it, { id: null }));
+  // category ไม่นับเป็นเนื้อหา: นำเข้าไฟล์เก่า (ยังไม่มีหมวด) เข้ากับข้อมูลที่ตั้งหมวดแล้ว จะไม่ซ้ำเป็นสองรายการ
+  const contentKey = it => JSON.stringify(Object.assign({}, it, { id: null, category: null }));
   // รวม: รายการที่เนื้อหาเหมือนเดิมเป๊ะ => ข้าม; id ชนแต่เนื้อหาต่าง => เก็บทั้งคู่ (ออก id ใหม่ให้ของที่นำเข้า)
   function mergeItems(current, incoming) {
     const ids = new Set(current.map(i => i.id));
@@ -196,13 +234,13 @@
   }
 
   // ---------- โหลด/บันทึก state (storage = อะไรที่มี getItem/setItem) ----------
-  function emptyState(today) { return { schemaVersion: SCHEMA_VERSION, items: [], quarantine: [], lastBackupAt: null, createdAt: today, readOnly: false }; }
+  function emptyState(today) { return { schemaVersion: SCHEMA_VERSION, items: [], quarantine: [], lastBackupAt: null, createdAt: today, budget: null, readOnly: false }; }
   function saveState(storage, state) {
     if (state.readOnly) return { ok: false, error: 'readOnly' };
     try {
       storage.setItem(KEY_V2, JSON.stringify({
         schemaVersion: SCHEMA_VERSION, items: state.items, quarantine: state.quarantine,
-        lastBackupAt: state.lastBackupAt, createdAt: state.createdAt
+        lastBackupAt: state.lastBackupAt, createdAt: state.createdAt, budget: validBudget(state.budget)
       }));
       return { ok: true };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
@@ -238,7 +276,8 @@
         const st = fromRows(obj.items, {
           quarantine: Array.isArray(obj.quarantine) ? obj.quarantine : [],
           lastBackupAt: isValidISODate(obj.lastBackupAt) ? obj.lastBackupAt : null,
-          createdAt: isValidISODate(obj.createdAt) ? obj.createdAt : today
+          createdAt: isValidISODate(obj.createdAt) ? obj.createdAt : today,
+          budget: validBudget(obj.budget)
         });
         if (notices.length) saveState(storage, st);
         return { state: st, notices };
@@ -281,10 +320,10 @@
     return '"' + s.replace(/"/g, '""') + '"';
   }
   function buildCSV(items, today) {
-    const rows = [['ชื่อ', 'ราคา', 'รอบ', 'หักครั้งถัดไป', 'ต่อเดือนเฉลี่ย', 'ช่องทาง', 'สถานะ', 'หมายเหตุ']];
+    const rows = [['ชื่อ', 'ราคา', 'รอบ', 'หักครั้งถัดไป', 'ต่อเดือนเฉลี่ย', 'ช่องทาง', 'สถานะ', 'หมายเหตุ', 'หมวดหมู่']];
     items.forEach(x => {
       const nxt = nextCharge(x.date, x.cycle, today);
-      rows.push([x.name, x.amount, CYCLE_TH[x.cycle], nxt, monthlyCost(x.amount, x.cycle).toFixed(2), x.channel, STATUS_TH[x.status], x.note]);
+      rows.push([x.name, x.amount, CYCLE_TH[x.cycle], nxt, monthlyCost(x.amount, x.cycle).toFixed(2), x.channel, STATUS_TH[x.status], x.note, CATEGORY_NAME[x.category] || '']);
     });
     return '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
   }
@@ -346,7 +385,7 @@
   }
 
   return {
-    SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS,
+    SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS, CATEGORIES, CATEGORY_KEYS, CATEGORY_NAME, validBudget, sumByCategory,
     isValidISODate, parseISO, toISO, daysInMonth, dayNum, fromDayNum, addDays, addMonths, daysBetween,
     todayBangkok, nextCharge, occurrencesInRange, monthlyCost, daysUntil, fmtThai, newId,
     validateItem, validateRows, buildBackup, parseBackup, mergeItems,
