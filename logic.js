@@ -104,6 +104,23 @@
     return cycle === 'week' ? amount * 52 / 12 : cycle === 'month' ? amount : cycle === 'quarter' ? amount / 3 : amount / 12;
   }
   function daysUntil(dateISO, today) { return daysBetween(today, dateISO); }
+
+  // ---------- เก็บเงินล่วงหน้า ----------
+  const SAVE_MAX = { quarter: 3, year: 12 }, YM_RE = /^\d{4}-\d{2}$/;
+  function ymAdd(ym, k) { const t = +ym.slice(0, 4) * 12 + (+ym.slice(5, 7) - 1) + k; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); }
+  // แผนเก็บเงินสำหรับการจ่ายครั้งถัดไป: เก็บ n เดือนติดกัน จบเดือนก่อนเดือนที่จ่าย (จ่าย ก.ย. เก็บ 8 เดือน = ม.ค.–ส.ค.)
+  // รอบถัดไปเริ่มนับใหม่เอง เพราะคิดจากวันจ่ายครั้งถัดไปเสมอ ; ยอดต่อเดือนปัดขึ้นเป็นบาทเต็ม (เก็บครบแล้วไม่ขาด)
+  function savingPlan(item, today) {
+    if (!item || item.cancelledAt || !SAVE_MAX[item.cycle] || !Number.isInteger(item.saveMonths) || item.saveMonths < 1) return null;
+    const due = nextCharge(item.date, item.cycle, today);
+    if (!due) return null;
+    const n = Math.min(item.saveMonths, SAVE_MAX[item.cycle]), cur = today.slice(0, 7);
+    const months = []; for (let k = n; k >= 1; k--) months.push(ymAdd(due.slice(0, 7), -k));
+    const got = new Set(item.savedMonths || []), saved = months.filter(m => got.has(m));
+    const per = Math.ceil(item.amount / n);
+    return { due, n, per, months, saved, cur, inWindow: months.indexOf(cur) >= 0, curSaved: got.has(cur),
+      missed: months.filter(m => m < cur && !got.has(m)), savedAmt: Math.min(item.amount, saved.length * per), done: saved.length >= n };
+  }
   // แสดงวันที่เป็น พ.ศ. เช่น 9 ธ.ค. 2569
   function fmtThai(s) { const p = parseISO(s); return p.d + ' ' + THAI_MONTHS[p.m - 1] + ' ' + (p.y + 543); }
 
@@ -155,6 +172,13 @@
       else if (isValidISODate(raw[f])) it[f] = raw[f];
       else bad(f, 'ต้องเป็นวันที่จริงหรือ null');
     }
+    // เก็บเงินล่วงหน้า (ฟิลด์เสริม): saveMonths = เก็บกี่เดือนก่อนเดือนที่จ่าย ใช้ได้เฉพาะรอบ 3 เดือน/ปี ;
+    // savedMonths = เดือน 'YYYY-MM' ที่ผู้ใช้ติ๊กว่าเก็บแล้ว ; ค่าผิดรูปถือว่าไม่ได้ตั้ง (ไม่ทำให้ไฟล์นำเข้าไม่ได้ เหมือน category)
+    const smax = SAVE_MAX[it.cycle] || 0;
+    it.saveMonths = smax && Number.isInteger(raw.saveMonths) && raw.saveMonths >= 1 ? Math.min(raw.saveMonths, smax) : null;
+    it.savedMonths = Array.isArray(raw.savedMonths)
+      ? Array.from(new Set(raw.savedMonths.filter(m => typeof m === 'string' && YM_RE.test(m) && +m.slice(5) >= 1 && +m.slice(5) <= 12))).sort().slice(-36) : [];
+
     if (raw.remindDaysBefore == null) it.remindDaysBefore = [1];
     else if (Array.isArray(raw.remindDaysBefore) && raw.remindDaysBefore.length <= 5 &&
              raw.remindDaysBefore.every(n => Number.isInteger(n) && n >= 0 && n <= 60)) {
@@ -234,8 +258,8 @@
     }
     return { ok: true, items, version, budget };
   }
-  // category ไม่นับเป็นเนื้อหา: นำเข้าไฟล์เก่า (ยังไม่มีหมวด) เข้ากับข้อมูลที่ตั้งหมวดแล้ว จะไม่ซ้ำเป็นสองรายการ
-  const contentKey = it => JSON.stringify(Object.assign({}, it, { id: null, category: null }));
+  // category และการเก็บเงินไม่นับเป็นเนื้อหา: นำเข้าไฟล์เก่า (ยังไม่มีหมวด/ยังไม่ได้ติ๊กเก็บ) เข้ากับข้อมูลปัจจุบัน จะไม่ซ้ำเป็นสองรายการ
+  const contentKey = it => JSON.stringify(Object.assign({}, it, { id: null, category: null, saveMonths: null, savedMonths: null }));
   // รวม: รายการที่เนื้อหาเหมือนเดิมเป๊ะ => ข้าม; id ชนแต่เนื้อหาต่าง => เก็บทั้งคู่ (ออก id ใหม่ให้ของที่นำเข้า)
   function mergeItems(current, incoming) {
     const ids = new Set(current.map(i => i.id));
@@ -338,10 +362,11 @@
     return '"' + s.replace(/"/g, '""') + '"';
   }
   function buildCSV(items, today) {
-    const rows = [['ชื่อ', 'ราคา', 'รอบ', 'หักครั้งถัดไป', 'ต่อเดือนเฉลี่ย', 'ช่องทาง', 'สถานะ', 'หมายเหตุ', 'หมวดหมู่']];
+    const rows = [['ชื่อ', 'ราคา', 'รอบ', 'หักครั้งถัดไป', 'ต่อเดือนเฉลี่ย', 'ช่องทาง', 'สถานะ', 'หมายเหตุ', 'หมวดหมู่', 'เก็บล่วงหน้าต่อเดือน', 'เก็บแล้ว']];
     items.forEach(x => {
-      const nxt = nextCharge(x.date, x.cycle, today);
-      rows.push([x.name, x.amount, CYCLE_TH[x.cycle], nxt, monthlyCost(x.amount, x.cycle).toFixed(2), x.channel, STATUS_TH[x.status], x.note, CATEGORY_NAME[x.category] || '']);
+      const nxt = nextCharge(x.date, x.cycle, today), sp = savingPlan(x, today);
+      rows.push([x.name, x.amount, CYCLE_TH[x.cycle], nxt, monthlyCost(x.amount, x.cycle).toFixed(2), x.channel, STATUS_TH[x.status], x.note, CATEGORY_NAME[x.category] || '',
+        sp ? sp.per : '', sp ? sp.savedAmt : '']);
     });
     return '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
   }
@@ -405,7 +430,7 @@
   return {
     SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS, CATEGORIES, CATEGORY_KEYS, CATEGORY_NAME, validBudget, sumByCategory,
     isValidISODate, parseISO, toISO, daysInMonth, dayNum, fromDayNum, addDays, addMonths, daysBetween,
-    todayBangkok, nextCharge, anchorForDay, occurrencesInRange, monthlyCost, daysUntil, fmtThai, newId,
+    todayBangkok, nextCharge, anchorForDay, savingPlan, ymAdd, occurrencesInRange, monthlyCost, daysUntil, fmtThai, newId,
     validateItem, validateRows, buildBackup, parseBackup, mergeItems,
     emptyState, loadState, saveState, backupStatus, buildCSV, rruleFor, triggerFor, foldLine, buildICS
   };
