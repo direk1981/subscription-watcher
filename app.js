@@ -582,14 +582,14 @@
       // ยอดแยกตามบริการ: รวมของแต่ละรายการในช่วงที่เลือก (ใช้การนับวันหักชุดเดียวกับยอดรวม จึงรวมกันได้เท่ากับ "รวม" ด้านบน)
       const svcRows = state.items.filter(x => !x.cancelledAt).map(x => { const n = L.occurrencesInRange(x.date, x.cycle, from, to).length; return { x, n, total: x.amount * n }; })
         .filter(r => r.n > 0).sort((a, b) => b.total - a.total || (a.x.name < b.x.name ? -1 : 1));
-      const SHOW = 6, shown = ui.repAll ? svcRows : svcRows.slice(0, SHOW), maxT = svcRows.length ? svcRows[0].total : 0;
-      const svcList = shown.map(r => { const k = CAT[catKey(r.x.category)];
+      const open = !!ui.repAll, maxT = svcRows.length ? svcRows[0].total : 0;
+      const svcList = svcRows.map(r => { const k = CAT[catKey(r.x.category)];
         return '<li class="mrow"><a class="mrowbtn" href="#/item/' + esc(r.x.id) + '" aria-label="' + esc(r.x.name + ' รวม ' + money(r.total, 0) + ' ' + r.n + ' ครั้ง') + '"><div class="row" style="gap:10px;min-width:0">' + catTile(r.x.category, true) + '<div style="min-width:0;flex:1"><div class="row" style="justify-content:space-between;gap:8px"><span class="mn">' + esc(r.x.name) + '</span><span class="num mv">' + money(r.total, 0) + '</span></div>' +
           '<div class="row" style="justify-content:space-between;gap:8px"><span class="xs mute">' + (r.n > 1 ? money(r.x.amount, 0) + ' × ' + r.n + ' ครั้ง' : '1 ครั้ง · ' + money(r.x.amount, 0)) + ' · ' + pctTxt(pctOf(r.total)) + '</span></div></div>' + icon('right', 's') + '</div>' +
           '<div class="mbar" aria-hidden="true"><i style="width:' + Math.max(maxT ? r.total / maxT * 100 : 0, 1.5).toFixed(1) + '%;background:' + k.c + '"></i></div></a></li>'; }).join('');
-      body += '<section aria-labelledby="svT" style="display:flex;flex-direction:column;gap:4px"><h2 id="svT">แยกตามบริการ <span class="hint">· ' + svcRows.length + ' รายการ</span></h2>' +
-        '<ul class="mlist" aria-label="ยอดแยกตามบริการ แตะเพื่อดูรายละเอียด">' + svcList + '</ul>' +
-        (svcRows.length > SHOW ? '<button type="button" class="btn ghost block" data-act="repSvcAll" aria-expanded="' + !!ui.repAll + '">' + (ui.repAll ? 'แสดงน้อยลง' : 'ดูทั้งหมด ' + svcRows.length + ' รายการ') + '</button>' : '') + '</section>';
+      // แยกตามบริการ: เป็นหัวข้อพับได้ (ปิดไว้ก่อน) แตะเพื่อกางดูทุกบริการ ; สถานะกาง/พับคงอยู่ตอนเปลี่ยนเดือน
+      body += '<section style="display:flex;flex-direction:column;gap:4px"><button type="button" class="drop" data-act="repSvcAll" aria-expanded="' + open + '" aria-controls="svList"><span style="display:flex;flex-direction:column;text-align:left"><b id="svT">แยกตามบริการ</b><span class="xs mute">' + svcRows.length + ' รายการ · ' + (open ? 'แตะเพื่อซ่อน' : 'แตะเพื่อดูยอดแต่ละบริการ') + '</span></span>' + icon(open ? 'chevU' : 'chevD', 's') + '</button>' +
+        (open ? '<ul class="mlist" id="svList" aria-labelledby="svT">' + svcList + '</ul>' : '') + '</section>';
     }
     // ยอดนับเฉพาะวันหักตั้งแต่วันตั้งต้นของแต่ละรายการ (ไม่เดาย้อนหลัง) ถ้ามีรายการที่เริ่มหลังต้นช่วง ต้องบอกให้ชัดว่ายอดอาจต่ำกว่าจริง
     const lateStart = from < tm + '-01' && state.items.some(i => !i.cancelledAt && i.date > from); // เตือนเฉพาะตอนดูช่วงที่เริ่มก่อนเดือนนี้

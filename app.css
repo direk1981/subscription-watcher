@@ -350,3 +350,9 @@ dl.stats .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) { .svc:active { transform: none; } }
 .mrow a.mrowbtn { text-decoration: none; }
 .mrow a.mrowbtn:focus-visible { outline: 2px solid var(--accent-t); outline-offset: 2px; }
+
+/* หัวข้อพับได้ (แยกตามบริการ) */
+.drop { width: 100%; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-radius: 18px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); text-align: left; }
+.drop b { font-size: 17px; line-height: 24px; font-weight: 700; }
+.drop svg.i { flex: none; color: var(--mute); }
+.drop:active { background: var(--line); }
