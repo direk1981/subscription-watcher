@@ -75,6 +75,23 @@
     while (c < today) { k++; c = addMonths(anchor, k * step); }
     return c;
   }
+  // วันตั้งต้นจาก "หักทุกวันที่ N ของเดือน" : คืนวันที่จริงที่มีเลขวัน N เพื่อให้ nextCharge/addMonths ได้ผลถูกเสมอ
+  // N<=28 หรือเดือนนี้มีวัน N => วัน N ครั้งถัดไป (รวมวันนี้) ; N=29-31 และมีวันสิ้นเดือน (ที่สั้นกว่า N) ยังมาไม่ถึง
+  // => ใช้เดือนก่อนหน้าที่มีวัน N เป็นฐาน เพื่อไม่ให้ข้ามการหักวันสิ้นเดือนนั้น
+  function anchorForDay(day, today) {
+    if (!Number.isInteger(day) || day < 1 || day > 31 || !isValidISODate(today)) return null;
+    const t = parseISO(today);
+    const mk = off => { const total = t.y * 12 + (t.m - 1) + off; const y = Math.floor(total / 12), m = (total % 12) + 1; return { y, m, dim: daysInMonth(y, m) }; };
+    let up = null, clampedBefore = false;
+    for (let off = 0; off <= 13; off++) {
+      const c = mk(off);
+      if (c.dim >= day) { const iso = toISO(c.y, c.m, day); if (iso >= today) { up = iso; break; } }
+      else if (toISO(c.y, c.m, c.dim) >= today) clampedBefore = true;
+    }
+    if (!clampedBefore) return up;
+    for (let off = -1; off >= -14; off--) { const c = mk(off); if (c.dim >= day) return toISO(c.y, c.m, day); }
+    return up;
+  }
   // ทุกวันหักในช่วง [from, to] (รวมปลายทั้งสอง) ใช้ nextCharge ซ้ำ จึงได้กฎวัน 29-31 เหมือนที่อื่น; ใส่เพดานกันวนไม่รู้จบ
   function occurrencesInRange(anchor, cycle, from, to) {
     const out = [];
@@ -388,7 +405,7 @@
   return {
     SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS, CATEGORIES, CATEGORY_KEYS, CATEGORY_NAME, validBudget, sumByCategory,
     isValidISODate, parseISO, toISO, daysInMonth, dayNum, fromDayNum, addDays, addMonths, daysBetween,
-    todayBangkok, nextCharge, occurrencesInRange, monthlyCost, daysUntil, fmtThai, newId,
+    todayBangkok, nextCharge, anchorForDay, occurrencesInRange, monthlyCost, daysUntil, fmtThai, newId,
     validateItem, validateRows, buildBackup, parseBackup, mergeItems,
     emptyState, loadState, saveState, backupStatus, buildCSV, rruleFor, triggerFor, foldLine, buildICS
   };

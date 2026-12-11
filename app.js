@@ -48,11 +48,22 @@
     work: { c: '#d28e05', ink: '#0b0b0b' }, learn: { c: '#e24d8b', ink: '#fff' }, health: { c: '#0aac23', ink: '#fff' },
     telecom: { c: '#9887ef', ink: '#fff' }, other: { c: '#6E6A8A', ink: '#fff' }, none: { c: '#B7B3CE', ink: '#1E1B2E' }
   };
+  // ไอคอนหมวดหมู่ (ธีม B): พื้นพาสเทลอ่อน + ไอคอนสีเข้มของหมวด ; สีเข้มชุด CAT ข้างบนยังใช้กับแท่งกราฟ (ผ่านตัวตรวจแล้ว)
+  const TINT_LIGHT = {
+    entertainment: { bg: '#E6F0FD', ink: '#1A5FB4' }, music: { bg: '#FFEDE3', ink: '#B4430B' }, cloud: { bg: '#DDF5EF', ink: '#0B7560' },
+    work: { bg: '#FFF3D6', ink: '#8A5A00' }, learn: { bg: '#FDE8F1', ink: '#B0306A' }, health: { bg: '#E0F4E3', ink: '#17752A' },
+    telecom: { bg: '#EEEAFD', ink: '#5536C8' }, other: { bg: '#EFEEF3', ink: '#55516A' }, none: { bg: '#F1F0F4', ink: '#6B6780' }
+  };
+  const TINT_DARK = {
+    entertainment: { bg: '#1C2A42', ink: '#8DB8FF' }, music: { bg: '#3A2516', ink: '#FFB27A' }, cloud: { bg: '#12312B', ink: '#6FE0C4' },
+    work: { bg: '#362A10', ink: '#F5C451' }, learn: { bg: '#3A1C2B', ink: '#FF9CC8' }, health: { bg: '#15301B', ink: '#7EDB8E' },
+    telecom: { bg: '#2A2346', ink: '#BBA8FF' }, other: { bg: '#2C2A33', ink: '#C4C0CF' }, none: { bg: '#2C2A33', ink: '#A9A5B5' }
+  };
   const isDark = () => !!(window.SWTheme && window.SWTheme.resolved() === 'dark');
-  let CAT = isDark() ? CAT_DARK : CAT_LIGHT;
+  let CAT = isDark() ? CAT_DARK : CAT_LIGHT, TINT = isDark() ? TINT_DARK : TINT_LIGHT;
   const catKey = k => (k && CAT[k] && k !== 'none' ? k : 'none');
   const catName = k => L.CATEGORY_NAME[k] || 'ยังไม่ระบุหมวด';
-  const catTile = (k, sm) => { const m = CAT[catKey(k)]; return '<span class="cat' + (sm ? ' sm' : '') + '" style="background:' + m.c + ';color:' + m.ink + '">' + icon('c_' + catKey(k)) + '</span>'; };
+  const catTile = (k, sm) => { const m = TINT[catKey(k)]; return '<span class="cat' + (sm ? ' sm' : '') + '" style="background:' + m.bg + ';color:' + m.ink + '">' + icon('c_' + catKey(k)) + '</span>'; };
   const icon = (k, cls) => '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[k] + '"/></svg>';
   const SHAPE = { keep: 'M4 0a4 4 0 100 8 4 4 0 000-8z', cancel: 'M.5 .5h7v7h-7z' };
   const shape = (s, fill) => '<svg viewBox="0 0 8 8" aria-hidden="true"><path d="' + SHAPE[s] + '" ' + (fill ? 'fill="' + fill + '"' : 'class="sk-' + s + '"') + '/></svg>';
@@ -152,7 +163,9 @@
   function navHtml(cur) {
     const due = L.backupStatus(state, today()).due;
     const a = (href, key, label, ic, extra) => '<a href="' + href + '"' + (cur === key ? ' aria-current="page"' : '') + (extra || '') + '>' + icon(ic) + '<span>' + label + '</span>' + (key === 'settings' && due ? '<span class="dot" aria-hidden="true"></span>' : '') + '</a>';
-    return a('#/', 'home', 'รายการ', 'list') + a('#/calendar', 'calendar', 'ปฏิทิน', 'cal') + a('#/report', 'report', 'สรุป', 'pie') + a('#/settings', 'settings', 'ตั้งค่า', 'sliders', due ? ' aria-label="ตั้งค่าและสำรองข้อมูล (ยังไม่ได้สำรองเกิน 30 วัน)"' : '');
+    return a('#/', 'home', 'รายการ', 'list') + a('#/calendar', 'calendar', 'ปฏิทิน', 'cal') +
+      '<a class="fab" href="#/add" aria-label="เพิ่มบริการ">' + icon('plus') + '</a>' +
+      a('#/report', 'report', 'สรุป', 'pie') + a('#/settings', 'settings', 'ตั้งค่า', 'sliders', due ? ' aria-label="ตั้งค่าและสำรองข้อมูล (ยังไม่ได้สำรองเกิน 30 วัน)"' : '');
   }
   const headBack = (href, title, sub, right) => '<header class="head"><div class="l"><a class="icon-btn" href="' + href + '" aria-label="กลับ">' + icon('back') + '</a><div class="t"><h1>' + esc(title) + '</h1>' + (sub ? '<p class="sm mute">' + esc(sub) + '</p>' : '') + '</div></div>' + (right || '') + '</header>';
 
@@ -173,19 +186,29 @@
       '<button type="button" class="chip" data-act="filter" data-v="' + k + '" aria-pressed="' + (ui.filter === k) + '">' + l + ' <span class="n">' + cnt[k] + '</span></button>').join('');
     // ยอดที่ต้องจ่ายจริงของเดือนปัจจุบัน (เปลี่ยนเองเมื่อขึ้นเดือนใหม่ เพราะคำนวณจากวันนี้ทุกครั้งที่แสดง)
     const tNow = today(), [cy, cm] = tNow.split('-').map(Number), mFirst = L.toISO(cy, cm, 1), mLast = L.toISO(cy, cm, L.daysInMonth(cy, cm));
-    const monthAll = L.sumByCategory(state.items, mFirst, mLast).total, monthLeft = L.sumByCategory(state.items, tNow, mLast).total, monthPaid = monthAll - monthLeft;
-    const budLine = state.budget ? (monthAll > state.budget ? '▲ เกินงบ ' + money(monthAll - state.budget, 0) : 'เหลืองบ ' + money(state.budget - monthAll, 0)) + ' (งบ ' + money(state.budget, 0) + ')' : '';
-    const monthBox = '<div class="box" style="align-items:flex-start"><div><b>เดือนนี้ (' + MONTHS_FULL[cm - 1] + ') ต้องจ่าย</b><div class="xs">หักแล้ว ' + money(monthPaid, 0) + ' · ยังจะหัก ' + money(monthLeft, 0) + (budLine ? '<br>' + budLine : '') + '</div></div><span class="num" style="font-size:18px">' + money(monthAll, 0) + '</span></div>';
-    const hero = '<section class="hero" aria-label="สรุปค่าใช้จ่าย"><div><div class="lab">ต่อเดือน (เฉลี่ย)</div><div class="big">' + money(total, 0) + '</div><div class="sub">' + money(total * 12, 0) + ' ต่อปี · ' + act.length + ' บริการ</div></div>' + monthBox +
-      (soon.length ? '<div class="box warnbox"><b>หักภายใน 7 วัน ' + soon.length + ' รายการ</b><span class="num">' + money(soonSum, 0) + '</span></div>'
-        : '<div class="box"><b>ไม่มีรายการหักใน 7 วันนี้</b></div>') +
-      (toRev.length ? '<a class="box link" href="#/review"><div><b>จะยกเลิก ' + toRev.length + ' รายการ</b><div class="xs">≈ ' + money(revCost, 0) + '/เดือน · ทบทวนทีละรายการ</div></div>' + icon('right', 's') + '</a>' : '') + '</section>';
+    const MS = L.sumByCategory(state.items, mFirst, mLast), monthAll = MS.total, monthLeft = L.sumByCategory(state.items, tNow, mLast).total, monthPaid = monthAll - monthLeft;
+    const budLine = state.budget ? 'จากงบ ' + money(state.budget, 0) + ' · ' + (monthAll > state.budget ? '<b class="over">▲ เกินงบ ' + money(monthAll - state.budget, 0) + '</b>' : '<b class="ok">เหลือ ' + money(state.budget - monthAll, 0) + '</b>') : '';
+    // แท่งสัดส่วนตามหมวดของเดือนนี้ (สีหมวดชุดเดียวกับหน้าสรุป) + คำอธิบายสีเป็นตัวหนังสือ ไม่ใช้สีอย่างเดียว
+    const stack = MS.rows.length ? '<div class="stack" role="img" aria-label="' + esc('สัดส่วนตามหมวด: ' + MS.rows.map(r => catName(r.category) + ' ' + money(r.total, 0)).join(', ')) + '">' +
+      MS.rows.map(r => '<i style="flex:' + r.total + ';background:' + CAT[catKey(r.category)].c + '"></i>').join('') + '</div>' +
+      '<div class="leg" aria-hidden="true">' + MS.rows.map(r => '<span><i style="background:' + CAT[catKey(r.category)].c + '"></i>' + esc(r.category ? CAT_SHORT[r.category] : 'ไม่ระบุหมวด') + ' ' + money(r.total, 0) + '</span>').join('') + '</div>' : '';
+    const hero = '<section class="hero" aria-label="สรุปค่าใช้จ่ายเดือนนี้"><div style="display:flex;flex-direction:column;gap:2px"><span class="lab">เดือนนี้ (' + MONTHS_FULL[cm - 1] + ') ต้องจ่าย</span><span class="big">' + money(monthAll, 0) + '</span>' +
+      '<span class="sub">' + (budLine || 'หักแล้ว ' + money(monthPaid, 0) + ' · ยังจะหัก ' + money(monthLeft, 0)) + '</span></div>' + stack +
+      '<div class="foot">' + (budLine ? 'หักแล้ว ' + money(monthPaid, 0) + ' · ยังจะหัก ' + money(monthLeft, 0) + ' · ' : '') + 'เฉลี่ย ' + money(total, 0) + '/เดือน · ' + money(total * 12, 0) + '/ปี</div></section>';
+    const rev = toRev.length ? '<a class="revlink" href="#/review"><span class="tx"><b>จะยกเลิก ' + toRev.length + ' รายการ</b><span class="xs">≈ ' + money(revCost, 0) + '/เดือน · ทบทวนทีละรายการ</span></span>' + icon('right', 's') + '</a>' : '';
+    // หักภายใน 7 วัน: การ์ดเลื่อนแนวนอน สีพื้นตามหมวด
+    const upCard = x => { const m = TINT[catKey(x.category)]; return '<a class="up" href="#/item/' + esc(x.id) + '" style="background:' + m.bg + '" aria-label="' + esc(x.name + ' ' + money(x.amount) + ' หัก' + whenText(x.days)) + '"><span class="bd' + (x.days === 0 ? ' now' : '') + '">' + whenText(x.days) + '</span><span class="ic" style="color:' + m.ink + '">' + icon('c_' + catKey(x.category)) + '</span><span style="display:flex;flex-direction:column"><span class="nm">' + esc(x.name) + '</span><span class="am">' + money(x.amount) + '</span></span></a>'; };
+    const soonSorted = soon.slice().sort((a, b) => a.days - b.days || b.amount - a.amount);
+    const upcoming = '<section aria-labelledby="upT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="upT">หักเร็วๆ นี้' + (soon.length ? ' <span class="sm mute" style="font-weight:500">· 7 วัน ' + money(soonSum, 0) + '</span>' : '') + '</h2><a class="lk" href="#/calendar">ดูปฏิทิน</a></div>' +
+      (soon.length ? '<div class="ups">' + soonSorted.map(upCard).join('') + '</div>' : '<div class="upnone">ไม่มีรายการหักใน 7 วันนี้</div>') + '</section>';
     const arc = arch.length ? '<button type="button" class="disc" data-act="arch" aria-expanded="' + ui.arch + '"><span>ยกเลิกแล้ว (' + arch.length + ')</span>' + icon(ui.arch ? 'chevU' : 'chevD', 's') + '</button>' +
-      (ui.arch ? '<div class="list">' + arch.map(x => itemRow(x, true)).join('') + '</div>' : '') : '';
-    return '<header class="head"><div class="t"><h1>บริการของฉัน</h1><p class="sm mute">ข้อมูลอยู่ในเครื่องนี้เท่านั้น</p></div><a class="btn add" href="#/add">' + icon('plus', 's') + ' เพิ่ม</a></header>' +
-      noticesHtml() + budgetNotice() + hero +
-      '<div class="row"><div class="chips" style="flex:1;min-width:0" role="group" aria-label="กรองตามสถานะ">' + chips + '</div><button type="button" class="icon-btn" data-act="openSort" aria-label="เรียงลำดับ">' + icon('sort') + '</button></div>' +
-      (list.length ? '<div class="list">' + list.map(x => itemRow(x)).join('') + '</div>' : '<div class="list"><div class="empty">ไม่มีรายการในหมวดนี้</div></div>') + arc;
+      (ui.arch ? '<div class="list flat">' + arch.map(x => itemRow(x, true)).join('') + '</div>' : '') : '';
+    const tp = L.parseISO(tNow), wd = new Date(Date.UTC(tp.y, tp.m - 1, tp.d)).getUTCDay();
+    return '<header class="head home"><div class="t"><span class="sm mute">' + WEEKDAY_FULL[wd] + ' ' + tp.d + ' ' + MONTHS_FULL[tp.m - 1] + ' ' + (tp.y + 543) + '</span><h1>ค่าบริการของฉัน</h1></div><span class="cnt">' + act.length + ' บริการ</span></header>' +
+      noticesHtml() + budgetNotice() + hero + rev + upcoming +
+      '<section aria-labelledby="allT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="allT">บริการทั้งหมด</h2><button type="button" class="icon-btn" data-act="openSort" aria-label="เรียงลำดับ">' + icon('sort') + '</button></div>' +
+      '<div class="chips" role="group" aria-label="กรองตามสถานะ">' + chips + '</div>' +
+      (list.length ? '<div class="list flat">' + list.map(x => itemRow(x)).join('') + '</div>' : '<div class="upnone" style="text-align:center">ไม่มีรายการในหมวดนี้</div>') + '</section>' + arc;
   }
   function viewWelcome() {
     return noticesHtml() + '<div class="center-col" style="padding-top:24px"><img class="logo" src="icons/icon-192.png" alt="" width="88" height="88"><div><h1>แจ้งเตือนบริการรายเดือน</h1><p class="mute" style="margin-top:4px">จดบริการที่ถูกหักเงินประจำ จะได้รู้ว่าเดือนนี้เสียเท่าไร อะไรจะหักเร็วๆ นี้ และอันไหนควรยกเลิก</p></div>' +
@@ -232,7 +255,7 @@
       const isToday = iso === t;
       const cls = 'day' + (worst ? ' ' + worst : '') + (isToday ? ' today' : '') + (iso === sel ? ' sel' : '') + (col === 0 ? ' sun' : col === 6 ? ' sat' : '');
       const label = dnum + ' ' + MONTHS_FULL[m - 1] + ' วัน' + WEEKDAY_FULL[col] + (isToday ? ' วันนี้' : '') + (es.length ? ' หักเงิน ' + es.map(x => x.name + ' ' + money(x.amount)).join(', ') : '');
-      cells += '<button type="button" class="' + cls + '" data-act="calPick" data-d="' + iso + '" aria-label="' + esc(label) + '" aria-pressed="' + (iso === sel) + '"><span class="dn">' + dnum + '</span>' + (worst ? '<span class="da">' + shape(worst, isToday ? '#fff' : null) + compact(sum) + '</span>' : '') + '</button>';
+      cells += '<button type="button" class="' + cls + '" data-act="calPick" data-d="' + iso + '" aria-label="' + esc(label) + '" aria-pressed="' + (iso === sel) + '"><span class="dn">' + dnum + '</span>' + (worst ? '<span class="da">' + shape(worst, isToday ? 'currentColor' : null) + compact(sum) + '</span>' : '') + '</button>';
     }
     let all = []; Object.keys(ev).sort().forEach(d => ev[d].forEach(x => all.push({ d, x })));
     const sumOf = arr => arr.reduce((s, e) => s + e.x.amount, 0);
@@ -249,7 +272,7 @@
         return '<div class="ghead"><span>' + p.d + ' ' + MONTHS_SHORT[p.m - 1] + ' (' + WEEKDAY_FULL[wd] + ')' + (d === t ? ' · วันนี้' : '') + '</span><span class="num">' + money(sumOf(byDay[d]), 0) + '</span></div>' + byDay[d].map(row).join('');
       }).join('');
     }
-    const legend = '<div class="legend"><span><i style="width:12px;height:12px;border-radius:4px;background:var(--accent);display:inline-block"></i>วันนี้</span><span>' + shape('keep') + 'ใช้อยู่</span><span>' + shape('cancel') + 'จะยกเลิก</span></div>';
+    const legend = '<div class="legend"><span><i class="tsw"></i>วันนี้</span><span>' + shape('keep') + 'ใช้อยู่</span><span>' + shape('cancel') + 'จะยกเลิก</span></div>';
     const sumcol = (lab, v, cls) => '<div class="sc"><span class="xs mute">' + lab + '</span><b class="num ' + (cls || '') + '">' + money(v, 0) + '</b></div>';
     return '<header class="head"><div class="t"><h1>ปฏิทินวันหักเงิน</h1><p class="sm mute">เขตเวลา Asia/Bangkok</p></div></header>' +
       '<section class="card cal" aria-label="ปฏิทินเดือน' + MONTHS_FULL[m - 1] + '"><div class="hd"><button type="button" class="icon-btn soft" data-act="calPrev" aria-label="เดือนก่อนหน้า">' + icon('left', 's') + '</button>' +
@@ -257,7 +280,7 @@
       '<button type="button" class="icon-btn soft" data-act="calNext" aria-label="เดือนถัดไป">' + icon('right', 's') + '</button></div>' +
       '<div class="dow" aria-hidden="true"><span class="sun">อา.</span><span>จ.</span><span>อ.</span><span>พ.</span><span>พฤ.</span><span>ศ.</span><span class="sat">ส.</span></div><div class="days">' + cells + '</div>' + legend + '</section>' +
       '<section class="card sumbar" aria-label="สรุปยอดเดือน' + MONTHS_FULL[m - 1] + '">' + sumcol('ผ่านมาแล้ว', paid) + sumcol('ยังจะหัก', upcoming, 'acc') + sumcol('รวมเดือนนี้', monthSum) + '</section>' +
-      '<section aria-label="กำหนดหักเงิน"><div class="row" style="justify-content:space-between"><h2>' + esc(heading) + ' (' + shown.length + ')</h2>' + (sel ? '<button type="button" class="btn ghost" style="color:var(--accent)" data-act="calToggle">ดูทั้งเดือน</button>' : (inThis ? '<button type="button" class="btn ghost" style="color:var(--accent)" data-act="calToggle">ดูเฉพาะวันนี้</button>' : '')) + '</div>' +
+      '<section aria-label="กำหนดหักเงิน"><div class="row" style="justify-content:space-between"><h2>' + esc(heading) + ' (' + shown.length + ')</h2>' + (sel ? '<button type="button" class="btn ghost acc" data-act="calToggle">ดูทั้งเดือน</button>' : (inThis ? '<button type="button" class="btn ghost acc" data-act="calToggle">ดูเฉพาะวันนี้</button>' : '')) + '</div>' +
       '<div class="list" style="margin-top:8px">' + (rowsHtml || '<div class="empty sm">ไม่มีรายการหักเงิน' + (sel ? 'ในวันที่เลือก' : 'ในเดือนนี้') + '</div>') + '</div></section>';
   }
 
@@ -268,7 +291,6 @@
     const x = enrich([raw])[0];
     const cancelled = !!x.cancelledAt;
     const url = safeUrl(x.cancelUrl);
-    const remind = (x.remindDaysBefore || []).map(n => n === 0 ? 'วันหัก' : n + ' วัน').join(' · ') || 'ไม่ตั้ง';
     const stat = (k, v) => '<div class="stat"><dt>' + k + '</dt><dd>' + v + '</dd></div>';
     const pills = (cancelled ? pill('cancel', 'ยกเลิกแล้ว') : itemPills(x));
     const hero = '<section class="hero" aria-label="การหักครั้งถัดไป">' + (pills ? '<div class="pills">' + pills + '</div>' : '') +
@@ -280,7 +302,7 @@
         '<div class="grid2"><button type="button" class="opt" data-act="itemKeep"><span style="font-weight:600;font-size:15px">ใช้ต่อ</span><small>บันทึกว่าตรวจแล้ววันนี้</small></button><button type="button" class="opt no" data-act="itemCancelMark"><span style="font-weight:600;font-size:15px">จะยกเลิก</span><small>ทำเครื่องหมายไว้ก่อน</small></button></div>' +
         '<p class="xs mute">“จะยกเลิก” เป็นแค่เครื่องหมายเตือน ยังต้องกดยกเลิกกับบริการเอง เมื่อยกเลิกจริงแล้วให้กด “ยกเลิกบริการแล้ว” ด้านล่าง</p></section>';
     return '<header class="head"><div class="l"><a class="icon-btn" href="#/" aria-label="กลับไปรายการ">' + icon('back') + '</a><h1 style="overflow-wrap:anywhere">' + esc(x.name) + '</h1></div><a class="btn tint" style="min-height:44px" href="#/edit/' + esc(x.id) + '">แก้ไข</a></header>' + hero +
-      '<dl class="stats">' + stat('ต่อปี', money(x.mcost * 12, 0)) + stat('ช่องทางจ่าย', x.channel ? esc(x.channel) : '—') + stat('เตือนล่วงหน้า', esc(remind)) +
+      '<dl class="stats">' + stat('ต่อปี', money(x.mcost * 12, 0)) + stat('ช่องทางจ่าย', x.channel ? esc(x.channel) : '—') +
       stat('เริ่มใช้', x.startedAt ? esc(shortDate(x.startedAt) + ' ' + (L.parseISO(x.startedAt).y + 543)) : '—') +
       stat('หมวดหมู่', '<span class="row" style="gap:8px">' + catTile(x.category, true) + '<span' + (x.category ? '' : ' class="mute" style="font-weight:400"') + '>' + esc(catName(x.category)) + '</span></span>') + '</dl>' +
       (x.note ? '<section class="card" aria-labelledby="ntT"><h2 id="ntT" class="xs mute" style="font-size:12px;line-height:16px">บันทึก</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(x.note) + '</p></section>' : '') +
@@ -296,7 +318,7 @@
   function newDraft(id) {
     const it = id ? findItem(id) : null;
     if (id && !it) return null;
-    if (!it) return { id: null, name: '', amount: '', cycle: 'month', date: today(), status: 'keep', trial: false, remind: [1], remindTouched: false, channel: '', cancelUrl: '', startedAt: '', note: '', category: null, error: '' };
+    if (!it) return { id: null, name: '', amount: '', cycle: 'month', date: '', status: 'keep', trial: false, remind: [1], remindTouched: false, channel: '', cancelUrl: '', startedAt: '', note: '', category: null, error: '' };
     return { id: it.id, name: it.name, amount: String(it.amount), cycle: it.cycle, date: it.date, status: it.status, trial: it.trial, remind: (it.remindDaysBefore || [1]).slice(), remindTouched: !sameArr((it.remindDaysBefore || [1]), defRemind(it.trial)),
       channel: it.channel || '', cancelUrl: it.cancelUrl || '', startedAt: it.startedAt || '', note: it.note || '', category: it.category || null, error: '' };
   }
@@ -305,28 +327,28 @@
     const d = ui.draft;
     if (!d) return headBack('#/', 'ไม่พบรายการ', '') + '<div class="card empty">รายการนี้ถูกลบไปแล้ว</div>';
     const seg = ['keep', 'cancel'].map(k => '<button type="button" class="' + k + '" data-act="formStatus" data-v="' + k + '" aria-pressed="' + (d.status === k) + '">' + STATUS_SHORT[k] + '</button>').join('');
-    const tags = d.remind.map(n => '<button type="button" class="tagbtn on" data-act="remRemove" data-v="' + n + '" aria-label="ลบเตือน ' + (n === 0 ? 'วันที่หัก' : n + ' วันก่อน') + '">' + (n === 0 ? 'วันหัก' : n + ' วัน') + ' ' + icon('x', 's') + '</button>').join('');
     const f = (name, label, input, hint) => '<div class="field"><label for="f-' + name + '">' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label>' + input + '</div>';
     const val = v => esc(v);
     // หน้าเพิ่ม: สถานะเริ่มต้นคือ "ใช้อยู่" จึงย้ายปุ่มสถานะเข้าตัวเลือกเพิ่มเติม ; หน้าแก้ไขแสดงปุ่มสถานะตามเดิม
     const statusInMore = !d.id;
     const statusField = '<div role="group" aria-labelledby="stl" class="field"><span id="stl" class="lbl">สถานะ</span><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))">' + seg + '</div></div>';
     const moreHint = statusInMore && d.status !== 'keep' ? '<span class="xs" style="font-weight:600">ตั้งสถานะไว้: ' + STATUS_SHORT[d.status] + '</span>' : '';
-    const more = '<button type="button" class="btn tint block" style="justify-content:space-between;text-align:left;border-radius:16px" data-act="formMore" aria-expanded="' + ui.more + '"><span style="display:flex;flex-direction:column"><span>ตัวเลือกเพิ่มเติม · ' + (statusInMore ? 'สถานะ ' : '') + 'เตือนล่วงหน้า ลิงก์ยกเลิก บันทึก</span>' + moreHint + '</span>' + icon(ui.more ? 'chevU' : 'chevD', 's') + '</button>' +
+    const more = '<button type="button" class="btn tint block" style="justify-content:space-between;text-align:left;border-radius:16px" data-act="formMore" aria-expanded="' + ui.more + '"><span style="display:flex;flex-direction:column"><span>ตัวเลือกเพิ่มเติม · ' + (statusInMore ? 'สถานะ ' : '') + 'ลิงก์ยกเลิก เริ่มใช้ บันทึก</span>' + moreHint + '</span>' + icon(ui.more ? 'chevU' : 'chevD', 's') + '</button>' +
       (ui.more ? '<div class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">' + (statusInMore ? statusField : '') +
-        '<div class="field"><div class="row" style="justify-content:space-between"><span class="lbl">เตือนล่วงหน้า (สูงสุด 5 ค่า)</span><span class="xs mute num">' + d.remind.length + ' / 5</span></div><div class="tags">' + tags + (d.remind.length < 5 ? '<button type="button" class="tagbtn" data-act="remAdd">' + icon('plus', 's') + 'เพิ่มวัน</button>' : '') + '</div></div>' +
         f('cancelUrl', 'ลิงก์หน้ายกเลิก', '<input id="f-cancelUrl" data-f="cancelUrl" type="url" inputmode="url" maxlength="2000" autocomplete="off" value="' + val(d.cancelUrl) + '">', '· ต้องขึ้นต้น https://') +
         f('startedAt', 'เริ่มใช้เมื่อ', '<input id="f-startedAt" data-f="startedAt" type="date" value="' + val(d.startedAt) + '">') +
         f('note', 'บันทึกเพิ่มเติม', '<textarea id="f-note" data-f="note" rows="3" maxlength="2000">' + esc(d.note) + '</textarea>') + '</div>' : '');
     return headBack(d.id ? '#/item/' + d.id : '#/', d.id ? 'แก้ไขบริการ' : 'เพิ่มบริการ', d.id ? d.name : 'จดบริการที่ถูกหักเงินประจำ') +
       '<div style="display:flex;flex-direction:column;gap:14px" id="formBody">' +
-      f('name', 'ชื่อบริการ <span style="color:var(--bad)">*</span>', '<input id="f-name" data-f="name" type="text" maxlength="200" autocomplete="off" list="presets" placeholder="เช่น Netflix, FlowAccount" value="' + val(d.name) + '"><datalist id="presets"><option>Netflix</option><option>YouTube Premium</option><option>Spotify</option><option>Disney+ Hotstar</option><option>iCloud+</option><option>Google One</option><option>ChatGPT</option><option>Claude</option><option>Canva</option><option>FlowAccount</option><option>ค่าอินเทอร์เน็ตมือถือ</option></datalist>') +
+      svcPicker(d) +
+      f('name', 'ชื่อบริการ <span style="color:var(--bad)">*</span>', '<input id="f-name" data-f="name" type="text" maxlength="200" autocomplete="off" placeholder="แตะบริการด้านบน หรือพิมพ์ชื่อเอง" value="' + val(d.name) + '">') +
       '<div class="grid2" style="gap:12px">' + f('amount', 'ราคา (บาท) <span style="color:var(--bad)">*</span>', '<input id="f-amount" class="mono" data-f="amount" type="text" inputmode="decimal" placeholder="199" value="' + val(d.amount) + '">') +
       f('cycle', 'รอบการหัก <span style="color:var(--bad)">*</span>', '<select id="f-cycle" data-f="cycle">' + L.CYCLES.map(c => '<option value="' + c + '"' + (d.cycle === c ? ' selected' : '') + '>' + ({ week: 'รายสัปดาห์', month: 'รายเดือน', quarter: 'ราย 3 เดือน', year: 'รายปี' })[c] + '</option>').join('') + '</select>') + '</div>' +
-      f('date', 'วันหักตั้งต้น <span style="color:var(--bad)">*</span>', '<input id="f-date" data-f="date" type="date" value="' + val(d.date) + '">', '· ใส่ครั้งถัดไปหรือครั้งล่าสุดก็ได้ วัน 29–31 ระบบจัดการสิ้นเดือนให้') +
+      dateField(d) +
+
       catPicker(d) + chanPicker(d) +
       (statusInMore ? '' : statusField) +
-      '<div class="switchrow"><div style="display:flex;flex-direction:column"><span id="trl" class="lbl">ช่วงทดลองฟรี</span><span class="xs mute">' + (d.trial ? 'วันหักตั้งต้นคือวันที่เริ่มหักจริง · เตือน 3 วัน 1 วัน และวันหัก' : 'ปิดอยู่ ใช้ค่าเตือนปกติ 1 วัน') + '</span></div><button type="button" class="sw" role="switch" aria-checked="' + d.trial + '" aria-labelledby="trl" data-act="formTrial"><span></span></button></div>' +
+      '<div class="switchrow"><div style="display:flex;flex-direction:column"><span id="trl" class="lbl">ช่วงทดลองฟรี</span><span class="xs mute">' + (d.trial ? 'วันหักตั้งต้นคือวันที่เริ่มหักจริง (หลังหมดช่วงทดลอง)' : 'เปิดถ้าบริการนี้ให้ลองฟรีก่อนเริ่มหักเงิน') + '</span></div><button type="button" class="sw" role="switch" aria-checked="' + d.trial + '" aria-labelledby="trl" data-act="formTrial"><span></span></button></div>' +
       more + (d.error ? '<div class="err" role="alert" id="formErr">' + esc(d.error) + '</div>' : '') + '</div>';
   }
   // ตัวเลือกหมวดหมู่แบบรูป: โชว์เฉพาะหมวดที่ใช้บ่อย + ช่อง "หมวดอื่น" เปิดรายการเต็ม ; หมวดที่เลือกไว้แต่ไม่อยู่ในชุดนี้จะมาแทนช่องสุดท้าย
@@ -349,6 +371,27 @@
       '<input id="f-channel" data-f="channel" type="text" maxlength="200" autocomplete="off" placeholder="หรือพิมพ์เอง เช่น บัตรเครดิต KBank" value="' + esc(d.channel) + '" aria-label="ช่องทางจ่าย พิมพ์เอง">' +
       '<span class="hint">พิมพ์ชื่อเท่านั้น ไม่ใส่เลขบัตร/เลขบัญชี</span></div>';
   }
+  // บริการยอดนิยม: แตะแล้วเติมชื่อ + หมวดให้ (ไม่เติมราคา เพราะแพ็กเกจและราคาเปลี่ยนบ่อย) แล้วโฟกัสช่องราคาทันที
+  const SVC = [['Netflix', 'entertainment'], ['YouTube Premium', 'entertainment'], ['Spotify', 'music'], ['Disney+ Hotstar', 'entertainment'], ['iCloud+', 'cloud'], ['Google One', 'cloud'], ['ChatGPT', 'work'], ['Claude', 'work'], ['Canva', 'work']];
+  function svcPicker(d) {
+    if (d.id) return '';
+    return '<div class="field" role="group" aria-labelledby="svl"><span id="svl" class="lbl">บริการยอดนิยม <span class="hint">· แตะเพื่อเติมชื่อและหมวด</span></span><div class="tags">' +
+      SVC.map(([n, c]) => '<button type="button" class="tagbtn' + (d.name === n ? ' on' : '') + '" data-act="svcPick" data-v="' + esc(n) + '" data-c="' + c + '" aria-pressed="' + (d.name === n) + '">' + esc(n) + '</button>').join('') + '</div></div>';
+  }
+  function dayHintText(date) {
+    if (!L.isValidISODate(date)) return 'เลือกวันที่ที่ถูกหักเงินในแต่ละเดือน';
+    const n = L.nextCharge(date, 'month', today());
+    return 'หักครั้งถัดไป ' + L.fmtThai(n) + ' · ' + whenText(L.daysUntil(n, today()));
+  }
+  // รายเดือน (ส่วนใหญ่) เลือกแค่ "วันที่ของเดือน" ; รอบอื่นยังใช้ปฏิทินเต็มเพราะต้องรู้เดือน/วันในสัปดาห์
+  function dateField(d) {
+    const req = ' <span style="color:var(--bad)">*</span>';
+    if (d.cycle !== 'month') return '<div class="field"><label for="f-date">วันหักตั้งต้น' + req + ' <span class="hint">· ใส่ครั้งถัดไปหรือครั้งล่าสุดก็ได้</span></label><input id="f-date" data-f="date" type="date" value="' + esc(d.date) + '"></div>';
+    const cur = L.isValidISODate(d.date) ? L.parseISO(d.date).d : 0;
+    let opts = '<option value=""' + (cur ? '' : ' selected') + '>เลือกวัน</option>';
+    for (let i = 1; i <= 31; i++) opts += '<option value="' + i + '"' + (cur === i ? ' selected' : '') + '>' + i + '</option>';
+    return '<div class="field"><label for="f-day">หักทุกวันที่' + req + '</label><select id="f-day" data-f="day">' + opts + '</select><span class="dayhint" id="dayHint" aria-live="polite">' + esc(dayHintText(d.date)) + '</span></div>';
+  }
   function saveDraft() {
     const d = ui.draft; if (!d) return;
     if (state.readOnly) { d.error = 'อยู่ในโหมดอ่านอย่างเดียว บันทึกไม่ได้'; render(); return; }
@@ -362,9 +405,9 @@
     const r = L.validateItem(raw);
     if (!r.item) {
       const label = { name: 'ชื่อบริการ', amount: 'ราคา', date: 'วันหัก', cycle: 'รอบ', status: 'สถานะ', channel: 'ช่องทางจ่าย', cancelUrl: 'ลิงก์ยกเลิก', note: 'บันทึก', startedAt: 'วันเริ่มใช้', remindDaysBefore: 'เตือนล่วงหน้า' };
-      d.error = 'กรอกไม่ครบหรือไม่ถูกต้อง: ' + r.errors.map(x => (label[x.field] || x.field) + ' ' + x.msg).join(' · ');
+      d.error = 'กรอกไม่ครบหรือไม่ถูกต้อง: ' + r.errors.map(x => x.field === 'date' && !d.date ? 'ยังไม่ได้เลือกวันที่ถูกหักเงิน' : (label[x.field] || x.field) + ' ' + x.msg).join(' · ');
       if (r.errors.some(x => ['cancelUrl', 'note', 'startedAt', 'remindDaysBefore'].indexOf(x.field) >= 0)) ui.more = true;
-      render(); const el = $('f-' + r.errors[0].field); if (el) el.focus(); else { const er = $('formErr'); if (er) er.scrollIntoView({ block: 'center' }); }
+      render(); const el = $('f-' + r.errors[0].field) || (r.errors[0].field === 'date' ? $('f-day') : null); if (el) el.focus(); else { const er = $('formErr'); if (er) er.scrollIntoView({ block: 'center' }); }
       return;
     }
     clearUndo();
@@ -390,7 +433,7 @@
       const mark = act.filter(x => x.status === 'cancel'), save = mark.reduce((s, x) => s + x.mcost * 12, 0);
       return headBack('#/', 'ทบทวนครบแล้ว', '') + '<div class="center-col" style="padding-top:12px"><div style="width:72px;height:72px;border-radius:36px;background:var(--ok-bg);color:var(--ok-fg);display:flex;align-items:center;justify-content:center"><svg class="i" style="width:36px;height:36px" viewBox="0 0 24 24" aria-hidden="true"><path d="' + P.check + '"/></svg></div>' +
         '<h2>' + (ids.length ? 'ทบทวนครบ ' + ids.length + ' รายการ' : 'ไม่มีรายการที่ต้องทบทวน') + '</h2><p class="mute">ใช้ต่อ ' + q.keep + ' · จะยกเลิก ' + q.cancel + ' · ข้าม ' + q.skip + '</p>' +
-        (mark.length ? '<div class="card" style="width:100%"><div class="sm mute">ถ้ายกเลิก ' + mark.length + ' รายการที่ตั้งว่า “จะยกเลิก” จะประหยัดได้</div><div class="num" style="font-size:26px;line-height:34px;color:var(--accent)">' + money(save, 0) + ' /ปี</div><p class="xs mute">ยังต้องไปกดยกเลิกกับบริการเอง แล้วกด “ยกเลิกบริการแล้ว” ในหน้ารายละเอียด</p></div>' : '') +
+        (mark.length ? '<div class="card" style="width:100%"><div class="sm mute">ถ้ายกเลิก ' + mark.length + ' รายการที่ตั้งว่า “จะยกเลิก” จะประหยัดได้</div><div class="num" style="font-size:26px;line-height:34px;color:var(--accent-t)">' + money(save, 0) + ' /ปี</div><p class="xs mute">ยังต้องไปกดยกเลิกกับบริการเอง แล้วกด “ยกเลิกบริการแล้ว” ในหน้ารายละเอียด</p></div>' : '') +
         '<a class="btn primary block" href="#/">กลับไปรายการ</a></div>';
     }
     const url = safeUrl(cur.cancelUrl);
@@ -426,20 +469,8 @@
     openOverlay('<h2 id="dlgT">▲ เดือนนี้เกินงบ ' + money(a.excess, 0) + '</h2><p class="sm mute">บันทึก “' + esc(a.name) + '” แล้ว · งบที่ตั้งไว้ ' + money(state.budget, 0) + ' ต่อเดือน</p>' +
       '<button class="btn primary block" data-act="budgetView" data-ym="' + a.ym + '">ดูในหน้าสรุป</button><button class="btn ghost block" data-act="close">รับทราบ</button>', {}, true);
   }
-  // ---------- สรุปค่าใช้จ่าย (โดนัท + รายการแถบ + งบ) ----------
+  // ---------- สรุปค่าใช้จ่าย (ยอดรวม + งบ + รายการแถบตามหมวด) ----------
   // นับตามวันหักจริงของแต่ละเดือน/ปี (ชุดเดียวกับปฏิทิน: ยอดรวมเดือนนี้ต้องตรงกับแถบสรุปในหน้าปฏิทิน)
-  function donutSvg(rows, total, label) {
-    const R = 44, C = 2 * Math.PI * R, GAP = 2;
-    let off = 0, arcs = '';
-    rows.forEach(r => {
-      const frac = r.total / total, len = frac * C, m = CAT[catKey(r.category)];
-      const tip = '<title>' + esc(catName(r.category)) + ' ' + esc(money(r.total)) + '</title>';
-      if (rows.length === 1) arcs += '<circle cx="60" cy="60" r="' + R + '" fill="none" stroke="' + m.c + '" stroke-width="18">' + tip + '</circle>';
-      else arcs += '<circle cx="60" cy="60" r="' + R + '" fill="none" stroke="' + m.c + '" stroke-width="18" stroke-dasharray="' + Math.max(len - GAP, 0.6).toFixed(2) + ' ' + (C - Math.max(len - GAP, 0.6)).toFixed(2) + '" stroke-dashoffset="' + (-off).toFixed(2) + '" transform="rotate(-90 60 60)">' + tip + '</circle>';
-      off += len;
-    });
-    return '<svg class="donut" viewBox="0 0 120 120" role="img" aria-label="' + esc(label) + '"><circle cx="60" cy="60" r="' + R + '" fill="none" class="dtrack" stroke-width="18"/>' + arcs + '</svg>';
-  }
   function viewReport() {
     const t = today(), tm = t.slice(0, 7), Rp = ui.rep;
     const isYear = Rp.mode === 'year';
@@ -455,41 +486,39 @@
     const pctOf = v => S.total > 0 ? v / S.total * 100 : 0, pctTxt = p => p > 0 && p < 1 ? '<1%' : Math.round(p) + '%';
     const hasCat = state.items.some(i => i.category && !i.cancelledAt);
     const noCatCount = state.items.filter(i => !i.category && !i.cancelledAt).length;
-    const seg = [['month', 'รายเดือน'], ['year', '12 เดือน']].map(([k, l]) => '<button type="button" class="keep" data-act="repMode" data-v="' + k + '" aria-pressed="' + (Rp.mode === k) + '">' + l + '</button>').join('');
+    const seg = [['month', 'รายเดือน'], ['year', '12 เดือน']].map(([k, l]) => '<button type="button" data-act="repMode" data-v="' + k + '" aria-pressed="' + (Rp.mode === k) + '">' + l + '</button>').join('');
     const pnav = '<div class="pnav"><button type="button" class="icon-btn soft" data-act="repPrev" aria-label="' + (isYear ? 'ช่วง 12 เดือนก่อนหน้า' : 'เดือนก่อนหน้า') + '">' + icon('left', 's') + '</button>' +
       '<div class="pt"><span class="pl' + (isYear ? ' yr' : '') + '">' + esc(label) + '</span><span class="xs mute">' + (isNow ? (isYear ? '12 เดือน เริ่มจากเดือนนี้' : 'เดือนนี้') : '<button type="button" class="linkbtn" data-act="repNow">กลับไปเดือนนี้</button>') + '</span></div>' +
       '<button type="button" class="icon-btn soft" data-act="repNext" aria-label="' + (isYear ? 'ช่วง 12 เดือนถัดไป' : 'เดือนถัดไป') + '">' + icon('right', 's') + '</button></div>';
-    // งบ: งบรายเดือน (ตั้งในแอป) เทียบกับยอดหักตลอดช่วง; รายปี = งบ x 12
+    // งบ: งบรายเดือน (ตั้งในแอป) เทียบกับยอดหักตลอดช่วง; รายปี = งบ x 12 ; อยู่ในการ์ดยอดรวมเดียวกัน
     const bud = state.budget ? state.budget * (isYear ? 12 : 1) : null;
     let budget;
     if (bud) {
       const used = S.total, ratio = used / bud, over = used > bud, near = !over && ratio >= 0.8;
       const stateTxt = over ? 'เกินงบ ' + money(used - bud, 0) : 'เหลือ ' + money(bud - used, 0);
-      budget = '<section class="card" aria-labelledby="bgT"><div class="row" style="justify-content:space-between"><h2 id="bgT" style="font-size:16px;line-height:24px">' + (isYear ? 'งบ 12 เดือน' : 'งบรายเดือน') + ' ' + money(bud, 0) + (isYear ? ' <span class="hint">(' + money(state.budget, 0) + ' × 12)</span>' : '') + '</h2><button type="button" class="linkbtn" data-act="budgetEdit">แก้ไขงบ</button></div>' +
+      budget = '<div style="display:flex;flex-direction:column;gap:6px"><div class="row" style="justify-content:space-between"><span class="sm" style="color:var(--hero-ink)">' + (isYear ? 'งบ 12 เดือน ' : 'งบ ') + money(bud, 0) + (isYear ? ' (' + money(state.budget, 0) + ' × 12)' : '') + '</span><button type="button" class="linkbtn" data-act="budgetEdit">แก้ไขงบ</button></div>' +
         '<div class="meter' + (over ? ' over' : near ? ' near' : '') + '" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.min(100, Math.round(ratio * 100)) + '" aria-valuetext="ใช้ไป ' + Math.round(ratio * 100) + '% ' + esc(stateTxt) + '"><i style="width:' + Math.min(100, ratio * 100).toFixed(1) + '%"></i></div>' +
-        '<div class="row" style="justify-content:space-between;margin-top:6px"><span class="sm">ยอดหัก ' + money(used, 0) + ' · ' + Math.round(ratio * 100) + '%</span><b class="sm mstate ' + (over ? 'over' : near ? 'near' : 'ok') + '">' + (over ? '▲ ' : near ? '● ' : '') + stateTxt + '</b></div></section>';
+        '<div class="row" style="justify-content:space-between"><span class="sm" style="color:var(--hero-ink)">ใช้ไป ' + Math.round(ratio * 100) + '%</span><b class="sm mstate ' + (over ? 'over' : near ? 'near' : 'ok') + '">' + (over ? '▲ ' : near ? '● ' : '') + stateTxt + '</b></div></div>';
     } else {
-      budget = '<button type="button" class="card linkcard" data-act="budgetEdit"><span style="display:flex;flex-direction:column;text-align:left"><b>ตั้งงบรายเดือน <span class="hint">· ไม่บังคับ</span></b><span class="xs mute">ตั้งงบรวมค่าสมาชิกต่อเดือน แล้วดูได้ว่าเหลือเท่าไร หรือเกินแล้วหรือยัง</span></span>' + icon('right', 's') + '</button>';
+      budget = '<button type="button" class="linkcard" data-act="budgetEdit"><span style="display:flex;flex-direction:column;text-align:left"><b>ตั้งงบรายเดือน <span class="hint">· ไม่บังคับ</span></b><span class="xs mute">ดูได้ว่าเหลือเท่าไร หรือเกินแล้วหรือยัง</span></span>' + icon('right', 's') + '</button>';
     }
     let overInfo = ''; // มุมมอง 12 เดือน: บรรทัดเดียวบอกเดือนที่เกินงบ (งบรวม 12 เดือนอาจไม่เกิน ทั้งที่บางเดือนเกิน)
     if (state.budget && isYear) {
       const ov = budgetMonths(state.items, Rp.ym).filter(r => r.excess > 0);
       if (ov.length) overInfo = '<p class="xs" style="text-align:center;color:var(--bad-fg);font-weight:600">▲ เดือนที่เกินงบ: ' + ov.slice(0, 4).map(r => esc(MONTHS_SHORT[r.m - 1] + ' ' + (r.y + 543)) + ' (+' + money(r.excess, 0) + ')').join(', ') + (ov.length > 4 ? ' และอีก ' + (ov.length - 4) + ' เดือน' : '') + '</p>';
     }    let body;
+    const totalCard = '<section class="hero" aria-label="ยอดรวม' + esc(where) + '"><div style="display:flex;flex-direction:column;gap:2px"><span class="lab">' + (isYear ? 'รวม 12 เดือน' : isNow ? 'รวมเดือนนี้' : 'รวมเดือน' + MONTHS_FULL[m - 1]) + '</span><span class="big">' + money(S.total, 0) + '</span><span class="sub">หัก ' + S.count + ' ครั้ง</span></div>' + budget + '</section>';
     if (!S.rows.length) {
       body = '<div class="card empty sm">ไม่มีรายการหักเงินใน' + esc(where) + '</div>';
     } else {
-      const aria = 'สัดส่วนยอดหักใน' + where + ' รวม ' + money(S.total, 0) + ': ' + S.rows.map(r => catName(r.category) + ' ' + pctTxt(pctOf(r.total))).join(', ');
-      const big = money(S.total, 0);
       const list = S.rows.map(r => {
         const p = pctOf(r.total), m = CAT[catKey(r.category)];
         return '<li class="mrow"><button type="button" class="mrowbtn" data-act="catDetail" data-v="' + (r.category || '') + '" aria-label="ดูบริการในหมวด ' + esc(catName(r.category)) + '"><div class="row" style="gap:10px;min-width:0">' + catTile(r.category, true) + '<div style="min-width:0;flex:1"><div class="row" style="justify-content:space-between;gap:8px"><span class="mn">' + esc(catName(r.category)) + '</span><span class="num mv">' + money(r.total, 0) + '</span></div>' +
-          '<div class="row" style="justify-content:space-between;gap:8px"><span class="xs mute">' + r.count + ' ครั้ง</span><span class="xs mute num">' + pctTxt(p) + '</span></div></div>' + icon('right', 's') + '</div>' +
+          '<div class="row" style="justify-content:space-between;gap:8px"><span class="xs mute">' + r.count + ' ครั้ง · ' + pctTxt(p) + '</span></div></div>' + icon('right', 's') + '</div>' +
           '<div class="mbar" aria-hidden="true"><i style="width:' + Math.max(p, 1.5).toFixed(1) + '%;background:' + m.c + '"></i></div></button></li>';
       }).join('');
-      body = '<section class="card" aria-labelledby="dnT"><h2 id="dnT" class="sr">แยกตามหมวดหมู่</h2><div class="donutwrap">' + donutSvg(S.rows, S.total, aria) +
-        '<div class="dc"><span class="xs mute">' + (isYear ? 'รวม 12 เดือน' : isNow ? 'รวมเดือนนี้' : 'รวมเดือน') + '</span><b class="num' + (big.length > 8 ? ' sm2' : '') + '">' + big + '</b><span class="xs mute">' + S.count + ' ครั้ง</span></div></div>' +
-        '<ul class="mlist" aria-label="ยอดแยกตามหมวดหมู่">' + list + '</ul></section>';
+      body = '<section aria-labelledby="dnT" style="display:flex;flex-direction:column;gap:4px"><h2 id="dnT">แยกตามหมวด</h2>' +
+        '<ul class="mlist" aria-label="ยอดแยกตามหมวดหมู่ แตะเพื่อดูบริการในหมวด">' + list + '</ul></section>';
     }
     // ยอดนับเฉพาะวันหักตั้งแต่วันตั้งต้นของแต่ละรายการ (ไม่เดาย้อนหลัง) ถ้ามีรายการที่เริ่มหลังต้นช่วง ต้องบอกให้ชัดว่ายอดอาจต่ำกว่าจริง
     const lateStart = from < tm + '-01' && state.items.some(i => !i.cancelledAt && i.date > from); // เตือนเฉพาะตอนดูช่วงที่เริ่มก่อนเดือนนี้
@@ -497,7 +526,7 @@
     const tip = !hasCat && state.items.length ? '<div class="notice info" role="status"><div class="tx"><b>ยังไม่ได้ตั้งหมวดหมู่</b>เปิดรายการ กด “แก้ไข” แล้วเลือกหมวด กราฟจะแยกสีให้ ตอนนี้ทุกอย่างรวมอยู่ใน “ยังไม่ระบุหมวด”</div></div>'
       : (noCatCount && S.rows.some(r => r.category === null) ? '<p class="xs mute" style="text-align:center">ยังไม่ระบุหมวด ' + noCatCount + ' รายการ · แก้ไขรายการเพื่อเลือกหมวด</p>' : '');
     return '<header class="head"><div class="t"><h1>สรุปค่าใช้จ่าย</h1><p class="sm mute">นับตามวันที่ถูกหักจริง</p></div></header>' +
-      '<div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="group" aria-label="ช่วงเวลา">' + seg + '</div>' + pnav + body + budget + overInfo + note + tip;
+      '<div class="segp" role="group" aria-label="ช่วงเวลา">' + seg + '</div>' + pnav + totalCard + overInfo + body + note + tip;
   }
   function budgetDialog() {
     openOverlay('<h2 id="dlgT">งบรายเดือน</h2><p class="sm mute">งบรวมของบริการทั้งหมดต่อเดือน (บาท) ใช้เทียบกับยอดที่ถูกหักจริงในหน้าสรุป</p><div class="field"><label for="budN">จำนวนเงิน (บาท)</label><input id="budN" type="text" inputmode="decimal" autocomplete="off" placeholder="เช่น 1500" value="' + esc(state.budget || '') + '"></div><div id="budErr" class="err" role="alert" hidden></div>' +
@@ -530,7 +559,7 @@
       : ['เปิดหน้านี้ด้วย Safari', 'แตะปุ่มแชร์ แล้วเลือก “เพิ่มลงในหน้าจอโฮม”', 'เปิดจากไอคอนบนหน้าจอโฮม'];
     return headBack('#/settings', 'ติดตั้งแอป', 'ใช้ได้เหมือนแอปทั่วไป') +
       '<div class="notice ' + (standalone ? 'info' : '') + '" role="status"><div class="tx"><b>' + (standalone ? 'ติดตั้งแล้ว' : 'ยังไม่ได้ติดตั้ง') + '</b>' + (offline ? 'พร้อมใช้งานออฟไลน์' : 'ยังไม่พร้อมออฟไลน์ (เปิดหน้านี้ตอนมีอินเทอร์เน็ตอีกครั้ง)') + '</div>' + (deferredPrompt && !standalone ? '<button class="btn" data-act="install">ติดตั้งเลย</button>' : '') + '</div>' +
-      '<div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))" role="group" aria-label="ระบบของมือถือ"><button type="button" class="keep" data-act="installTab" data-v="android" aria-pressed="' + (ui.installTab === 'android') + '">Android</button><button type="button" class="keep" data-act="installTab" data-v="ios" aria-pressed="' + (ui.installTab === 'ios') + '">iPhone</button></div>' +
+      '<div class="segp" role="group" aria-label="ระบบของมือถือ"><button type="button" data-act="installTab" data-v="android" aria-pressed="' + (ui.installTab === 'android') + '">Android</button><button type="button" data-act="installTab" data-v="ios" aria-pressed="' + (ui.installTab === 'ios') + '">iPhone</button></div>' +
       '<div class="steps card" style="padding:16px">' + steps.map((s, i) => '<div class="step"><span class="n">' + (i + 1) + '</span><span>' + esc(s) + '</span></div>').join('') + '</div>' +
       '<div class="notice"><div class="tx"><b>ข้อมูลอยู่ในเครื่องนี้เท่านั้น</b>เบราว์เซอร์อาจล้างข้อมูลที่ไม่ได้เปิดนาน โดยเฉพาะบน iPhone กดสำรองไฟล์ JSON เป็นระยะ</div></div>' +
       '<section class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:6px"><h2>ส่งความเห็นให้ผู้พัฒนา</h2><p class="sm mute">แอปไม่เก็บสถิติ จึงรู้ปัญหาก็ต่อเมื่อคุณบอก</p><p class="sm">' + (FEEDBACK_NOTE ? esc(FEEDBACK_NOTE) : 'บอกคนที่ส่งแอปนี้ให้คุณได้เลย') + '</p></section>';
@@ -570,11 +599,15 @@
     if (bar) { navEl.className = 'barwrap'; navEl.innerHTML = bar; navEl.setAttribute('aria-label', 'บันทึกหรือยกเลิก'); }
     else if (nav) { navEl.className = 'nav'; navEl.innerHTML = navHtml(nav); navEl.setAttribute('aria-label', 'เมนูหลัก'); }
     else { navEl.className = 'barwrap'; navEl.innerHTML = ''; }
+    // แท่งเมนูลอยทับเนื้อหา: บอก CSS ให้เว้นที่ด้านล่าง และยก toast ขึ้นพ้นแท่งเมนู/แถบบันทึก
+    $('app').classList.toggle('dock', !bar && !!nav);
+    document.body.classList.toggle('has-dock', !bar && !!nav);
+    document.body.classList.toggle('has-bar', !!bar);
     if (keepId && $(keepId)) { try { $(keepId).focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     lastToday = today();
   }
   // เปลี่ยนธีม (กดเลือกเอง หรือเครื่องสลับโหมดตอนเปิดแอปค้างอยู่) → ใช้ชุดสีหมวดหมู่ให้ตรงแล้ววาดใหม่
-  window.addEventListener('themechange', () => { CAT = isDark() ? CAT_DARK : CAT_LIGHT; if (typeof render === 'function' && document.getElementById('view')) render(); });
+  window.addEventListener('themechange', () => { CAT = isDark() ? CAT_DARK : CAT_LIGHT; TINT = isDark() ? TINT_DARK : TINT_LIGHT; if (typeof render === 'function' && document.getElementById('view')) render(); });
   window.addEventListener('hashchange', () => {
     const prev = curRoute, next = parseRoute();
     if (next.name === 'review' && prev.name !== 'review') ui.rq = null;
@@ -711,20 +744,11 @@
       const opt = (k) => '<button type="button" class="catopt" role="radio" aria-checked="' + ((cur || '') === k) + '" data-act="catPick" data-v="' + k + '">' + catTile(k || null, true) + '<span>' + esc(catName(k || null)) + '</span></button>';
       openOverlay('<h2 id="dlgT">เลือกหมวดหมู่</h2><div role="radiogroup" aria-labelledby="dlgT" class="catgrid">' + L.CATEGORY_KEYS.map(opt).join('') + opt('') + '</div><button class="btn ghost block" data-act="close">ปิด</button>');
     },
-    catPick: el => { if (!ui.draft) return; ui.draft.category = el.dataset.v || null; closeOverlay(); render(); },
+    catPick: el => { if (!ui.draft) return; ui.draft.category = el.dataset.v || null; ui.draft.catAuto = false; closeOverlay(); render(); },
+    svcPick: el => { const d = ui.draft; if (!d) return; d.name = el.dataset.v; if (!d.category || d.catAuto) { d.category = el.dataset.c || null; d.catAuto = true; } render(); const a = $('f-amount'); if (a && !a.value) a.focus(); },
     formStatus: el => { ui.draft.status = el.dataset.v; render(); },
     formTrial: () => { const d = ui.draft; d.trial = !d.trial; if (!d.remindTouched) d.remind = defRemind(d.trial); render(); },
     formMore: () => { ui.more = !ui.more; render(); },
-    remRemove: el => { const d = ui.draft; d.remind = d.remind.filter(n => n !== Number(el.dataset.v)); d.remindTouched = true; render(); },
-    remAdd: () => {
-      openOverlay('<h2 id="dlgT">เพิ่มวันเตือนล่วงหน้า</h2><div class="field"><label for="remN">กี่วันก่อนวันหัก (0 = วันที่หัก)</label><input id="remN" type="number" inputmode="numeric" min="0" max="60" step="1" value="7"></div><div id="remErr" class="err" role="alert" hidden></div><div class="grid2"><button class="btn" data-act="close">ยกเลิก</button><button class="btn primary" data-act="remAddOk">เพิ่ม</button></div>', {}, true);
-    },
-    remAddOk: () => {
-      const v = $('remN').value.trim(), n = Number(v), d = ui.draft, err = $('remErr');
-      const bad = !/^\d+$/.test(v) || n < 0 || n > 60 ? 'ใส่จำนวนเต็ม 0 ถึง 60' : d.remind.indexOf(n) >= 0 ? 'มีค่านี้อยู่แล้ว' : d.remind.length >= 5 ? 'เตือนได้สูงสุด 5 ค่า' : '';
-      if (bad) { err.textContent = bad; err.hidden = false; return; }
-      d.remind = d.remind.concat(n).sort((a, b) => b - a); d.remindTouched = true; closeOverlay(); render();
-    },
     formSave: saveDraft,
     formCancel: () => { ui.draft = null; },
     // ตอบแล้วออกจากหน้ารายละเอียดทันที กลับไปหน้าที่เปิดมา (รายการ/ปฏิทิน/สรุป ไม่ทราบ = รายการ)
@@ -764,6 +788,8 @@
   document.addEventListener('input', ev => { // เก็บค่าที่พิมพ์ลง draft โดยไม่ render ใหม่ (เคอร์เซอร์ไม่กระโดด)
     const t = ev.target; if (!ui.draft || !t.dataset || !t.dataset.f) return;
     ui.draft[t.dataset.f] = t.value;
+    if (t.dataset.f === 'day') { const n = Number(t.value); ui.draft.date = n ? (L.anchorForDay(n, today()) || '') : ''; const h = $('dayHint'); if (h) h.textContent = dayHintText(ui.draft.date); }
+    else if (t.dataset.f === 'cycle') { render(); const c = $('f-cycle'); if (c) c.focus(); } // รอบเปลี่ยน → ช่องวันหักเปลี่ยนรูป (เลือกวัน ↔ ปฏิทิน)
   });
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; if (curRoute.name === 'install') render(); });
   window.addEventListener('appinstalled', () => { deferredPrompt = null; });
