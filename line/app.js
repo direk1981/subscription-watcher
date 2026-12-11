@@ -143,6 +143,10 @@
     if (state.quarantine.length) out.unshift('<div class="notice error" role="alert"><div class="tx"><b>มี ' + state.quarantine.length + ' รายการอ่านไม่ได้</b>จึงไม่ถูกแสดง แต่ยังเก็บไว้ ไม่ได้ลบ</div><div class="stack"><button class="btn" data-act="dlQuarantine">ดาวน์โหลด</button><button class="btn" data-act="clearQuarantine">ลบทิ้ง</button></div></div>');
     const b = L.backupStatus(state, today());
     if (b.due) out.push('<div class="notice" role="status"><div class="tx"><b>' + (b.never ? 'ยังไม่เคยสำรองข้อมูล' : 'ไม่ได้สำรองมา ' + b.days + ' วัน') + '</b>ข้อมูลอยู่ในเครื่องนี้เท่านั้น ถ้าเบราว์เซอร์ล้างข้อมูลจะหาย</div><button class="btn" data-act="backup">สำรองเลย</button></div>');
+    // ส่งออกปฏิทินไปแล้ว แต่หลังจากนั้นรายการเปลี่ยน (เพิ่ม/แก้/ยกเลิก) ปฏิทินในมือถือจึงยังเป็นข้อมูลเก่า
+    if (state.icsSig && state.items.some(i => !i.cancelledAt) && state.icsSig !== L.icsSignature(state.items)) {
+      out.push('<div class="notice" role="status"><div class="tx"><b>ปฏิทินมือถือยังเป็นข้อมูลเก่า</b>รายการเปลี่ยนไปหลังส่งออกครั้งล่าสุด ส่งออกใหม่แล้วเปิดไฟล์อีกครั้ง (นัดของรายการที่เลิกแล้วต้องลบในปฏิทินเอง)</div><button class="btn" data-act="ics">ส่งออกใหม่</button></div>');
+    }
     if (window.SWLINE) out.push(window.SWLINE.notice());
     return out.join('');
   }
@@ -361,13 +365,16 @@
   }
 
   // ---------- ฟอร์ม เพิ่ม/แก้ไข ----------
-  const defRemind = trial => trial ? [3, 1, 0] : [1];
+  const defRemind = (trial, cycle) => L.defaultReminders(trial, cycle);
+  const REMIND_CHOICES = [0, 1, 2, 3, 7, 14];
+  const remindLabel = n => n === 0 ? 'ตรงวันหัก' : n + ' วันก่อน';
+  const remindSummary = r => r.slice().sort((a, b) => b - a).map(n => n === 0 ? 'ตรงวันหัก' : n + ' วัน').join(', ');
   const sameArr = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
   function newDraft(id) {
     const it = id ? findItem(id) : null;
     if (id && !it) return null;
     if (!it) return { id: null, name: '', amount: '', cycle: 'month', date: '', status: 'keep', trial: false, remind: [1], remindTouched: false, channel: '', cancelUrl: '', startedAt: '', note: '', category: null, saveOn: false, saveMonths: null, error: '' };
-    return { id: it.id, name: it.name, amount: String(it.amount), cycle: it.cycle, date: it.date, status: it.status, trial: it.trial, remind: (it.remindDaysBefore || [1]).slice(), remindTouched: !sameArr((it.remindDaysBefore || [1]), defRemind(it.trial)),
+    return { id: it.id, name: it.name, amount: String(it.amount), cycle: it.cycle, date: it.date, status: it.status, trial: it.trial, remind: (it.remindDaysBefore || [1]).slice(), remindTouched: !sameArr((it.remindDaysBefore || [1]), defRemind(it.trial, it.cycle)),
       channel: it.channel || '', cancelUrl: it.cancelUrl || '', startedAt: it.startedAt || '', note: it.note || '', category: it.category || null, saveOn: !!it.saveMonths, saveMonths: it.saveMonths || null, error: '' };
   }
   function viewForm(id) {
@@ -380,9 +387,12 @@
     // หน้าเพิ่ม: สถานะเริ่มต้นคือ "ใช้อยู่" จึงย้ายปุ่มสถานะเข้าตัวเลือกเพิ่มเติม ; หน้าแก้ไขแสดงปุ่มสถานะตามเดิม
     const statusInMore = !d.id;
     const statusField = '<div role="group" aria-labelledby="stl" class="field"><span id="stl" class="lbl">สถานะ</span><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))">' + seg + '</div></div>';
-    const moreHint = statusInMore && d.status !== 'keep' ? '<span class="xs" style="font-weight:600">ตั้งสถานะไว้: ' + STATUS_SHORT[d.status] + '</span>' : '';
-    const more = '<button type="button" class="btn tint block" style="justify-content:space-between;text-align:left;border-radius:16px" data-act="formMore" aria-expanded="' + ui.more + '"><span style="display:flex;flex-direction:column"><span>ตัวเลือกเพิ่มเติม · ' + (statusInMore ? 'สถานะ ' : '') + 'ลิงก์ยกเลิก เริ่มใช้ บันทึก</span>' + moreHint + '</span>' + icon(ui.more ? 'chevU' : 'chevD', 's') + '</button>' +
-      (ui.more ? '<div class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">' + (statusInMore ? statusField : '') +
+    const moreHint = (statusInMore && d.status !== 'keep' ? '<span class="xs" style="font-weight:600">ตั้งสถานะไว้: ' + STATUS_SHORT[d.status] + '</span>' : '') +
+      '<span class="xs" style="font-weight:600">เตือนล่วงหน้า: ' + esc(remindSummary(d.remind)) + '</span>';
+    const remindField = '<div class="field" role="group" aria-labelledby="rml"><span id="rml" class="lbl">เตือนล่วงหน้า <span class="hint">· ใช้กับปฏิทินมือถือ เลือกได้ไม่เกิน 5</span></span><div class="tags">' +
+      REMIND_CHOICES.map(n => '<button type="button" class="tagbtn' + (d.remind.indexOf(n) >= 0 ? ' on' : '') + '" data-act="remindTog" data-v="' + n + '" aria-pressed="' + (d.remind.indexOf(n) >= 0) + '">' + remindLabel(n) + '</button>').join('') + '</div></div>';
+    const more = '<button type="button" class="btn tint block" style="justify-content:space-between;text-align:left;border-radius:16px" data-act="formMore" aria-expanded="' + ui.more + '"><span style="display:flex;flex-direction:column"><span>ตัวเลือกเพิ่มเติม · ' + (statusInMore ? 'สถานะ ' : '') + 'เตือนล่วงหน้า ลิงก์ยกเลิก เริ่มใช้ บันทึก</span>' + moreHint + '</span>' + icon(ui.more ? 'chevU' : 'chevD', 's') + '</button>' +
+      (ui.more ? '<div class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">' + (statusInMore ? statusField : '') + remindField +
         f('cancelUrl', 'ลิงก์หน้ายกเลิก', '<input id="f-cancelUrl" data-f="cancelUrl" type="url" inputmode="url" maxlength="2000" autocomplete="off" value="' + val(d.cancelUrl) + '">', '· ต้องขึ้นต้น https://') +
         f('startedAt', 'เริ่มใช้เมื่อ', '<input id="f-startedAt" data-f="startedAt" type="date" value="' + val(d.startedAt) + '">') +
         f('note', 'บันทึกเพิ่มเติม', '<textarea id="f-note" data-f="note" rows="3" maxlength="2000">' + esc(d.note) + '</textarea>') + '</div>' : '');
@@ -850,7 +860,12 @@
       clearUndo(); persist(); render();
       toast(on ? 'เก็บเงิน ' + it.name + ' เดือน ' + ymShort(ym) + ' แล้ว' : 'ยกเลิกการติ๊กเดือน ' + ymShort(ym));
     },
-    formTrial: () => { const d = ui.draft; d.trial = !d.trial; if (!d.remindTouched) d.remind = defRemind(d.trial); render(); },
+    formTrial: () => { const d = ui.draft; d.trial = !d.trial; if (!d.remindTouched) d.remind = defRemind(d.trial, d.cycle); render(); },
+    remindTog: el => {
+      const d = ui.draft; if (!d) return; const n = Number(el.dataset.v), i = d.remind.indexOf(n);
+      if (i >= 0) { if (d.remind.length > 1) d.remind.splice(i, 1); } else if (d.remind.length < 5) d.remind.push(n);
+      d.remind.sort((a, b) => b - a); d.remindTouched = true; render();
+    },
     formMore: () => { ui.more = !ui.more; render(); },
     formSave: saveDraft,
     formCancel: () => { ui.draft = null; },
@@ -869,7 +884,7 @@
     importPick: () => { if (!(window.SWLINE && window.SWLINE.importPick())) $('file').click(); },
     ics: () => {
       if (!activeItems().length) { toast('ยังไม่มีรายการที่ยังใช้อยู่'); return; }
-      saveFile('subscription-watcher.ics', L.buildICS(state.items, today()), 'text/calendar;charset=utf-8').then(ok => ok && toast('ส่งออกแล้ว เปิดไฟล์เพื่อเพิ่มลงปฏิทิน'));
+      saveFile('subscription-watcher.ics', L.buildICS(state.items, today()), 'text/calendar;charset=utf-8').then(ok => { if (!ok) return; state.icsSig = L.icsSignature(state.items); persist(); render(); toast('ส่งออกแล้ว เปิดไฟล์เพื่อเพิ่มลงปฏิทิน'); });
     },
     csv: () => { saveFile('subscriptions.csv', L.buildCSV(state.items, today()), 'text/csv;charset=utf-8').then(ok => ok && toast('ส่งออก CSV แล้ว')); },
     installTab: el => { ui.installTab = el.dataset.v; render(); },
@@ -898,7 +913,7 @@
     const t = ev.target; if (!ui.draft || !t.dataset || !t.dataset.f) return;
     ui.draft[t.dataset.f] = t.value;
     if (t.dataset.f === 'day') { const n = Number(t.value); ui.draft.date = n ? (L.anchorForDay(n, today()) || '') : ''; const h = $('dayHint'); if (h) h.textContent = dayHintText(ui.draft.date); }
-    else if (t.dataset.f === 'cycle') { render(); const c = $('f-cycle'); if (c) c.focus(); } // รอบเปลี่ยน → ช่องวันหักเปลี่ยนรูป (เลือกวัน ↔ ปฏิทิน)
+    else if (t.dataset.f === 'cycle') { if (!ui.draft.remindTouched) ui.draft.remind = defRemind(ui.draft.trial, ui.draft.cycle); render(); const c = $('f-cycle'); if (c) c.focus(); } // รอบเปลี่ยน → ช่องวันหักเปลี่ยนรูป (เลือกวัน ↔ ปฏิทิน)
     if (['amount', 'date', 'saveMonths'].indexOf(t.dataset.f) >= 0) { const h = $('saveHint'); if (h) h.textContent = saveHintText(ui.draft); }
   });
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; if (curRoute.name === 'install') render(); });

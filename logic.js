@@ -298,14 +298,33 @@
     return { items: out, added, skipped };
   }
 
+  // ---------- เตือนล่วงหน้า + ลายเซ็นของปฏิทินที่ส่งออก ----------
+  // ค่าเริ่มต้นเตือนล่วงหน้า (วัน): ทดลองฟรี = 3,1,วันหัก ; รายปี/ราย 3 เดือน (ยอดก้อนใหญ่ ต้องเตรียมเงิน) = 7,1 ; อื่นๆ = 1
+  function defaultReminders(trial, cycle) {
+    if (trial) return [3, 1, 0];
+    if (cycle === 'year' || cycle === 'quarter') return [7, 1];
+    return [1];
+  }
+  // ลายเซ็นของข้อมูลที่อยู่ในไฟล์ปฏิทิน (เฉพาะรายการที่ยังใช้อยู่) ใช้เทียบว่าหลังส่งออกครั้งล่าสุดมีอะไรเปลี่ยนไหม
+  // ไม่รวมวันนี้/เวลา จึงไม่เปลี่ยนเองเมื่อเวลาผ่านไป
+  function icsSignature(items) {
+    const rows = (items || []).filter(x => !x.cancelledAt).map(x => [x.id, x.name, x.amount, x.cycle, x.date, x.remindDaysBefore || [1], x.channel || '', x.note || '', x.cancelUrl || '']);
+    rows.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+    const s = JSON.stringify(rows);
+    let h = 5381;
+    for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+    return h.toString(36) + '-' + rows.length;
+  }
+  const validSig = v => (typeof v === 'string' && /^[a-z0-9]{1,8}-\d{1,5}$/.test(v)) ? v : null;
+
   // ---------- โหลด/บันทึก state (storage = อะไรที่มี getItem/setItem) ----------
-  function emptyState(today) { return { schemaVersion: SCHEMA_VERSION, items: [], quarantine: [], lastBackupAt: null, createdAt: today, budget: null, readOnly: false }; }
+  function emptyState(today) { return { schemaVersion: SCHEMA_VERSION, items: [], quarantine: [], lastBackupAt: null, createdAt: today, budget: null, icsSig: null, readOnly: false }; }
   function saveState(storage, state) {
     if (state.readOnly) return { ok: false, error: 'readOnly' };
     try {
       storage.setItem(KEY_V2, JSON.stringify({
         schemaVersion: SCHEMA_VERSION, items: state.items, quarantine: state.quarantine,
-        lastBackupAt: state.lastBackupAt, createdAt: state.createdAt, budget: validBudget(state.budget)
+        lastBackupAt: state.lastBackupAt, createdAt: state.createdAt, budget: validBudget(state.budget), icsSig: validSig(state.icsSig)
       }));
       return { ok: true };
     } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
@@ -342,7 +361,8 @@
           quarantine: Array.isArray(obj.quarantine) ? obj.quarantine : [],
           lastBackupAt: isValidISODate(obj.lastBackupAt) ? obj.lastBackupAt : null,
           createdAt: isValidISODate(obj.createdAt) ? obj.createdAt : today,
-          budget: validBudget(obj.budget)
+          budget: validBudget(obj.budget),
+          icsSig: validSig(obj.icsSig)
         });
         if (notices.length) saveState(storage, st);
         return { state: st, notices };
@@ -455,6 +475,6 @@
     isValidISODate, parseISO, toISO, daysInMonth, dayNum, fromDayNum, addDays, addMonths, daysBetween,
     todayBangkok, nextCharge, anchorForDay, savingPlan, ymAdd, occurrencesInRange, occurrencesAny, lifetimeTotal, monthlyCost, daysUntil, fmtThai, newId,
     validateItem, validateRows, buildBackup, parseBackup, mergeItems,
-    emptyState, loadState, saveState, backupStatus, buildCSV, rruleFor, triggerFor, foldLine, buildICS
+    emptyState, loadState, saveState, backupStatus, buildCSV, rruleFor, triggerFor, foldLine, buildICS, defaultReminders, icsSignature
   };
 });
