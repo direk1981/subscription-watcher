@@ -340,3 +340,11 @@ dl.stats .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .mchip.now { border-color: var(--accent-t); }
 .mchip:disabled { color: var(--mute); background: transparent; border: 1.5px dashed var(--line); cursor: default; }
 @media (prefers-reduced-motion: reduce) { .savebtn:active, .mchip:active { transform: none; } }
+/* บริการยอดนิยม: ตาราง 2 คอลัมน์ กว้างเท่ากัน */
+.svcgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.svc { min-height: 52px; padding: 8px 10px 8px 8px; border-radius: 16px; border: 1px solid var(--line); background: var(--soft); color: var(--ink); display: flex; align-items: center; gap: 10px; text-align: left; font-size: 13px; font-weight: 600; line-height: 17px; }
+.svc > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.svc .cat.sm { width: 32px; height: 32px; border-radius: 10px; }
+.svc.on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.svc:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .svc:active { transform: none; } }

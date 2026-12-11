@@ -34,30 +34,31 @@
     c_cloud: 'M7 18a4 4 0 01-.5-7.97A5.5 5.5 0 0117 9.5 4.25 4.25 0 0117.5 18z', c_work: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16',
     c_learn: 'M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5zM12 6v13.5',
     c_health: 'M12 20s-7-4.4-7-10a4 4 0 017-2.5A4 4 0 0119 10c0 5.6-7 10-7 10z', c_telecom: 'M8 3h8a1 1 0 011 1v16a1 1 0 01-1 1H8a1 1 0 01-1-1V4a1 1 0 011-1zM11 18h2',
+    c_loan: 'M3 10l9-6 9 6zM5.5 10v8M9.5 10v8M14.5 10v8M18.5 10v8M3 20.5h18',
     c_other: 'M5 5h5v5H5zM14 5h5v5h-5zM5 14h5v5H5zM14 14h5v5h-5z', c_none: 'M3 12V4h8l10 10-8 8zM7.5 8h.01'
   };
   // สีหมวดหมู่ = ชุดสี categorical ที่ผ่านตัวตรวจแล้ว (ลำดับตายตัว สีผูกกับหมวด ไม่ผูกกับอันดับ) ; ink = สีไอคอนบนพื้นสี
   const CAT_LIGHT = {
     entertainment: { c: '#257de0', ink: '#fff' }, music: { c: '#f47230', ink: '#fff' }, cloud: { c: '#00b894', ink: '#fff' },
     work: { c: '#f2a600', ink: '#0b0b0b' }, learn: { c: '#ee7fac', ink: '#fff' }, health: { c: '#008a17', ink: '#fff' },
-    telecom: { c: '#6a4ce2', ink: '#fff' }, other: { c: '#6F6B85', ink: '#fff' }, none: { c: '#B9B5CF', ink: '#2B2750' }
+    telecom: { c: '#6a4ce2', ink: '#fff' }, loan: { c: '#b5342c', ink: '#fff' }, other: { c: '#6F6B85', ink: '#fff' }, none: { c: '#B9B5CF', ink: '#2B2750' }
   };
   // ชุดสีมืด: ลำดับ/เฉดเดียวกับชุดสว่าง ปรับให้ผ่านตัวตรวจสีบนพื้นการ์ดมืด #1E1B2E (7 เฉดผ่านครบ; เทา 'อื่นๆ' ห่างจากม่วง ΔE 17.5)
   const CAT_DARK = {
     entertainment: { c: '#338ced', ink: '#fff' }, music: { c: '#e76624', ink: '#fff' }, cloud: { c: '#00a888', ink: '#fff' },
     work: { c: '#d28e05', ink: '#0b0b0b' }, learn: { c: '#e24d8b', ink: '#fff' }, health: { c: '#0aac23', ink: '#fff' },
-    telecom: { c: '#9887ef', ink: '#fff' }, other: { c: '#6E6A8A', ink: '#fff' }, none: { c: '#B7B3CE', ink: '#1E1B2E' }
+    telecom: { c: '#9887ef', ink: '#fff' }, loan: { c: '#e0584d', ink: '#fff' }, other: { c: '#6E6A8A', ink: '#fff' }, none: { c: '#B7B3CE', ink: '#1E1B2E' }
   };
   // ไอคอนหมวดหมู่ (ธีม B): พื้นพาสเทลอ่อน + ไอคอนสีเข้มของหมวด ; สีเข้มชุด CAT ข้างบนยังใช้กับแท่งกราฟ (ผ่านตัวตรวจแล้ว)
   const TINT_LIGHT = {
     entertainment: { bg: '#E6F0FD', ink: '#1A5FB4' }, music: { bg: '#FFEDE3', ink: '#B4430B' }, cloud: { bg: '#DDF5EF', ink: '#0B7560' },
     work: { bg: '#FFF3D6', ink: '#8A5A00' }, learn: { bg: '#FDE8F1', ink: '#B0306A' }, health: { bg: '#E0F4E3', ink: '#17752A' },
-    telecom: { bg: '#EEEAFD', ink: '#5536C8' }, other: { bg: '#EFEEF3', ink: '#55516A' }, none: { bg: '#F1F0F4', ink: '#6B6780' }
+    telecom: { bg: '#EEEAFD', ink: '#5536C8' }, loan: { bg: '#FCE8E5', ink: '#A32D22' }, other: { bg: '#EFEEF3', ink: '#55516A' }, none: { bg: '#F1F0F4', ink: '#6B6780' }
   };
   const TINT_DARK = {
     entertainment: { bg: '#1C2A42', ink: '#8DB8FF' }, music: { bg: '#3A2516', ink: '#FFB27A' }, cloud: { bg: '#12312B', ink: '#6FE0C4' },
     work: { bg: '#362A10', ink: '#F5C451' }, learn: { bg: '#3A1C2B', ink: '#FF9CC8' }, health: { bg: '#15301B', ink: '#7EDB8E' },
-    telecom: { bg: '#2A2346', ink: '#BBA8FF' }, other: { bg: '#2C2A33', ink: '#C4C0CF' }, none: { bg: '#2C2A33', ink: '#A9A5B5' }
+    telecom: { bg: '#2A2346', ink: '#BBA8FF' }, loan: { bg: '#3B1D1B', ink: '#FF9A90' }, other: { bg: '#2C2A33', ink: '#C4C0CF' }, none: { bg: '#2C2A33', ink: '#A9A5B5' }
   };
   const isDark = () => !!(window.SWTheme && window.SWTheme.resolved() === 'dark');
   let CAT = isDark() ? CAT_DARK : CAT_LIGHT, TINT = isDark() ? TINT_DARK : TINT_LIGHT;
@@ -376,7 +377,7 @@
   }
   // ตัวเลือกหมวดหมู่แบบรูป: โชว์เฉพาะหมวดที่ใช้บ่อย + ช่อง "หมวดอื่น" เปิดรายการเต็ม ; หมวดที่เลือกไว้แต่ไม่อยู่ในชุดนี้จะมาแทนช่องสุดท้าย
   const CAT_QUICK = ['entertainment', 'music', 'cloud', 'telecom', 'learn'];
-  const CAT_SHORT = { entertainment: 'บันเทิง', music: 'เพลง', cloud: 'คลาวด์/แอป', telecom: 'โทร/เน็ต', learn: 'เรียนรู้', work: 'งาน/ธุรกิจ', health: 'สุขภาพ', other: 'อื่นๆ' };
+  const CAT_SHORT = { entertainment: 'บันเทิง', music: 'เพลง', cloud: 'คลาวด์/แอป', telecom: 'โทร/เน็ต', learn: 'เรียนรู้', work: 'งาน/ธุรกิจ', health: 'สุขภาพ', loan: 'เงินกู้', other: 'อื่นๆ' };
   function catPicker(d) {
     const tile = (k, on) => '<button type="button" class="ctile" role="radio" aria-checked="' + on + '" aria-label="' + esc(catName(k)) + '" data-act="catPick" data-v="' + (on ? '' : k) + '">' + catTile(k) + '<span class="cl">' + esc(CAT_SHORT[k]) + '</span></button>';
     const sel = d.category, extra = sel && CAT_QUICK.indexOf(sel) < 0 ? sel : null;
@@ -395,11 +396,12 @@
       '<span class="hint">พิมพ์ชื่อเท่านั้น ไม่ใส่เลขบัตร/เลขบัญชี</span></div>';
   }
   // บริการยอดนิยม: แตะแล้วเติมชื่อ + หมวดให้ (ไม่เติมราคา เพราะแพ็กเกจและราคาเปลี่ยนบ่อย) แล้วโฟกัสช่องราคาทันที
-  const SVC = [['Netflix', 'entertainment'], ['YouTube Premium', 'entertainment'], ['Spotify', 'music'], ['Disney+ Hotstar', 'entertainment'], ['iCloud+', 'cloud'], ['Google One', 'cloud'], ['ChatGPT', 'work'], ['Claude', 'work'], ['Canva', 'work']];
+  // เรียงตามหมวด (ดูหนัง → เพลง → คลาวด์ → งาน → เน็ต) แสดงเป็นตาราง 2 คอลัมน์ กว้างเท่ากัน พร้อมไอคอนหมวด
+  const SVC = [['Netflix', 'entertainment'], ['YouTube Premium', 'entertainment'], ['Disney+ Hotstar', 'entertainment'], ['Spotify', 'music'], ['iCloud+', 'cloud'], ['Google One', 'cloud'], ['ChatGPT', 'work'], ['Claude', 'work'], ['Canva', 'work'], ['อินเทอร์เน็ตบ้าน', 'telecom']];
   function svcPicker(d) {
     if (d.id) return '';
-    return '<div class="field" role="group" aria-labelledby="svl"><span id="svl" class="lbl">บริการยอดนิยม <span class="hint">· แตะเพื่อเติมชื่อและหมวด</span></span><div class="tags">' +
-      SVC.map(([n, c]) => '<button type="button" class="tagbtn' + (d.name === n ? ' on' : '') + '" data-act="svcPick" data-v="' + esc(n) + '" data-c="' + c + '" aria-pressed="' + (d.name === n) + '">' + esc(n) + '</button>').join('') + '</div></div>';
+    return '<div class="field" role="group" aria-labelledby="svl"><span id="svl" class="lbl">บริการยอดนิยม <span class="hint">· แตะเพื่อเติมชื่อและหมวด</span></span><div class="svcgrid">' +
+      SVC.map(([n, c]) => '<button type="button" class="svc' + (d.name === n ? ' on' : '') + '" data-act="svcPick" data-v="' + esc(n) + '" data-c="' + c + '" aria-pressed="' + (d.name === n) + '">' + catTile(c, true) + '<span>' + esc(n) + '</span></button>').join('') + '</div></div>';
   }
   // ---------- เก็บเงินล่วงหน้า (รายการรอบ 3 เดือน/ปี) ----------
   const SAVE_MAX_UI = { quarter: 3, year: 12 };

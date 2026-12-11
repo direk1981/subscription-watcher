@@ -19,7 +19,7 @@
   const CATEGORIES = [
     { key: 'entertainment', name: 'บันเทิง' }, { key: 'music', name: 'เพลงและพอดแคสต์' }, { key: 'cloud', name: 'คลาวด์และแอป' },
     { key: 'work', name: 'งานและธุรกิจ' }, { key: 'learn', name: 'เรียนรู้' }, { key: 'health', name: 'สุขภาพ' },
-    { key: 'telecom', name: 'โทรศัพท์และเน็ต' }, { key: 'other', name: 'อื่นๆ' }
+    { key: 'telecom', name: 'โทรศัพท์และเน็ต' }, { key: 'loan', name: 'เงินกู้และผ่อนชำระ' }, { key: 'other', name: 'อื่นๆ' }
   ];
   const CATEGORY_KEYS = CATEGORIES.map(c => c.key);
   const CATEGORY_NAME = CATEGORIES.reduce((o, c) => { o[c.key] = c.name; return o; }, {});
