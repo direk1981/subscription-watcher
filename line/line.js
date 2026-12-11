@@ -12,7 +12,7 @@
   const hintSeen = () => { try { return window.localStorage.getItem(HINT_KEY) === '1'; } catch (e) { return false; } };
   const appUrl = () => location.origin + location.pathname;
   // ลิงก์ของไลน์: ?openExternalBrowser=1 ให้ไลน์เปิดลิงก์นี้ใน Safari/Chrome แทนเบราว์เซอร์ในตัว
-  const externalUrl = () => appUrl() + '?openExternalBrowser=1';
+  const externalUrl = () => appUrl() + '?openExternalBrowser=1' + (location.hash && location.hash !== '#/install' ? location.hash : '#/');
   const shareUrl = () => 'https://line.me/R/msg/text/?' + encodeURIComponent('แอปจดบริการรายเดือน ดูวันหักเงินและยอดต่อเดือน\n' + appUrl());
 
   if (isLine) document.documentElement.classList.add('in-line');
@@ -64,12 +64,17 @@
     importPick: function () { if (isLine) { importSheet(); return true; } return false; },
     notice: function () {
       if (!isLine || hintSeen()) return '';
-      return '<div class="notice info" role="status"><div class="tx"><b>เปิดอยู่ในไลน์</b>ข้อมูลเก็บในเบราว์เซอร์ของไลน์ในเครื่องนี้ แยกจาก Safari/Chrome และเครื่องอื่น ควรกดสำรองเป็นระยะ</div><div class="stack"><a class="btn" href="#/install">รายละเอียด</a><button type="button" class="btn" data-act="lineHide">ปิด</button></div></div>';
+      return '<div class="notice info" role="status"><div class="tx"><b>เปิดใน Safari/Chrome จะลื่นกว่า</b>แล้วติดตั้งลงหน้าจอหลัก ข้อมูลที่จดในไลน์ย้ายได้ด้วยการสำรองและนำเข้า</div><div class="stack"><a class="btn" href="' + esc(externalUrl()) + '">เปิดเลย</a><a class="btn" href="#/install">วิธีทำ</a><button type="button" class="btn" data-act="lineHide">ปิด</button></div></div>';
     },
     install: function () {
       const where = isLine ? 'ตอนนี้คุณเปิดอยู่ในไลน์' : 'ตอนนี้คุณเปิดนอกไลน์ (ข้อมูลชุดนี้แยกจากที่เปิดในไลน์)';
       return App.headBack('#/settings', 'ใช้ผ่านไลน์', 'เปิดจากเมนูในแชตไลน์') +
-        '<div class="notice info" role="status"><div class="tx"><b>' + where + '</b>เปิดแอปนี้จากเมนูในห้องแชตของบัญชีไลน์ได้เลย ไม่ต้องติดตั้ง</div></div>' +
+        '<div class="notice info" role="status"><div class="tx"><b>' + where + '</b>' + (isLine ? 'ใช้ในไลน์ได้เลย แต่ใน Safari/Chrome จะลื่นกว่าและติดตั้งลงหน้าจอหลักได้' : 'เปิดจากเมนูในห้องแชตของบัญชีไลน์ได้ หรือติดตั้งลงหน้าจอหลักเพื่อเปิดเต็มจอ') + '</div></div>' +
+        (isLine ? '<section class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px"><h2>ให้ลื่นขึ้น: ใช้ผ่าน Safari/Chrome แล้วติดตั้ง</h2>' +
+          '<div class="steps"><div class="step"><span class="n">1</span><span>ในหน้านี้ กดปุ่ม “เปิดใน Safari/Chrome” ด้านล่าง</span></div>' +
+          '<div class="step"><span class="n">2</span><span>iPhone: แตะปุ่มแชร์ แล้วเลือก “เพิ่มลงในหน้าจอโฮม” · Android: แตะเมนู ⋮ แล้วเลือก “ติดตั้งแอป”</span></div>' +
+          '<div class="step"><span class="n">3</span><span>ย้ายข้อมูลเดิม: ที่นี่กด “สำรอง” แล้วคัดลอก จากนั้นในแอปใหม่กด “นำเข้า” แล้ววาง</span></div></div>' +
+          '<a class="btn primary block" href="' + esc(externalUrl()) + '">เปิดใน Safari/Chrome</a></section>' : '') +
         '<section class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:8px"><h2>ข้อมูลของคุณอยู่ที่ไหน</h2>' +
         '<ul class="sm" style="margin:0;padding-left:18px;display:flex;flex-direction:column;gap:6px">' +
         '<li>เก็บในเบราว์เซอร์ของไลน์ในเครื่องนี้เท่านั้น ไม่ได้ส่งไปเซิร์ฟเวอร์ใด</li>' +
@@ -77,7 +82,6 @@
         '<li>ถ้าล้างแคชของไลน์หรือลบแอปไลน์ ข้อมูลอาจหาย กดสำรองไว้เป็นระยะ</li></ul></section>' +
         '<section class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px"><h2>ย้ายข้อมูลระหว่างที่ต่างๆ</h2>' +
         '<p class="sm mute">กด “สำรอง” ในหน้าตั้งค่า คัดลอกไปเก็บในแชต Keep แล้วไปกด “นำเข้า” แล้ววางในที่ใหม่</p>' +
-        (isLine ? '<a class="btn tint block" href="' + esc(externalUrl()) + '">เปิดใน Safari/Chrome (ติดตั้งลงหน้าจอได้)</a>' : '') +
         '<a class="btn block" href="' + esc(shareUrl()) + '">ส่งแอปนี้ให้เพื่อนในไลน์</a></section>';
     }
   };
