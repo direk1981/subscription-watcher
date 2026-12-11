@@ -1,0 +1,460 @@
+// logic.js — ตรรกะล้วน (ไม่แตะ DOM) ของ Subscription Watcher
+// แหล่งความจริงเดียว: build.js จะฝังไฟล์นี้ลงใน subscription-watcher.html (ระหว่าง LOGIC-START/END)
+// วันที่ทุกตัวเป็น date-only สตริง 'YYYY-MM-DD' และคำนวณด้วยเลขวัน (UTC) เท่านั้น
+// จึงไม่ขึ้นกับเขตเวลาของเครื่อง / DST
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.SWLogic = factory();
+})(typeof self !== 'undefined' ? self : this, function () {
+  'use strict';
+
+  const MS_DAY = 86400000;
+  const SCHEMA_VERSION = 2;
+  const KEY_V1 = 'swline-v1';
+  const KEY_V2 = 'swline-v2';
+  const CYCLES = ['week', 'month', 'quarter', 'year'];
+  const STATUSES = ['keep', 'cancel']; // สถานะ "review" (ควรทบทวน) ถูกเอาออกแล้ว ; ข้อมูล/ไฟล์สำรองเก่าที่มี review จะถูกแปลงเป็น keep ตอนอ่าน (ดู validateItem)
+  // หมวดหมู่ (ฟิลด์เสริม category; ไม่ใส่ = null) รายการนี้ตายตัว ผู้ใช้เพิ่มหมวดเองยังไม่ได้
+  // ไม่เพิ่ม SCHEMA_VERSION: ฟิลด์เสริมที่เวอร์ชันเก่าไม่รู้จักจะถูกข้ามเฉยๆ ไม่ทำให้เปิดไฟล์ไม่ได้
+  const CATEGORIES = [
+    { key: 'entertainment', name: 'บันเทิง' }, { key: 'music', name: 'เพลงและพอดแคสต์' }, { key: 'cloud', name: 'คลาวด์และแอป' },
+    { key: 'work', name: 'งานและธุรกิจ' }, { key: 'learn', name: 'เรียนรู้' }, { key: 'health', name: 'สุขภาพ' },
+    { key: 'telecom', name: 'โทรศัพท์และเน็ต' }, { key: 'loan', name: 'เงินกู้และผ่อนชำระ' }, { key: 'other', name: 'อื่นๆ' }
+  ];
+  const CATEGORY_KEYS = CATEGORIES.map(c => c.key);
+  const CATEGORY_NAME = CATEGORIES.reduce((o, c) => { o[c.key] = c.name; return o; }, {});
+  const BACKUP_WARN_DAYS = 30;
+  const MAX_ROWS = 5000;
+  const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+  const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+
+  // ---------- วันที่ (date-only) ----------
+  const pad2 = n => String(n).padStart(2, '0');
+  function isValidISODate(s) {
+    if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+    const [y, m, d] = s.split('-').map(Number);
+    if (m < 1 || m > 12 || d < 1) return false;
+    return d <= daysInMonth(y, m);
+  }
+  function parseISO(s) { const [y, m, d] = s.split('-').map(Number); return { y, m, d }; }
+  function toISO(y, m, d) { return String(y).padStart(4, '0') + '-' + pad2(m) + '-' + pad2(d); }
+  function daysInMonth(y, m) { return new Date(Date.UTC(y, m, 0)).getUTCDate(); } // m = 1..12
+  function dayNum(s) { const p = parseISO(s); return Math.round(Date.UTC(p.y, p.m - 1, p.d) / MS_DAY); }
+  function fromDayNum(n) {
+    const t = new Date(n * MS_DAY);
+    return toISO(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+  }
+  function addDays(s, n) { return fromDayNum(dayNum(s) + n); }
+  function daysBetween(a, b) { return dayNum(b) - dayNum(a); } // b - a
+  function addMonths(anchor, n) {
+    const p = parseISO(anchor);
+    const total = p.y * 12 + (p.m - 1) + n;
+    const y = Math.floor(total / 12), m = (total % 12) + 1;
+    return toISO(y, m, Math.min(p.d, daysInMonth(y, m)));
+  }
+  // "วันนี้" ตามเวลาไทย (UTC+7 ไม่มี DST) ไม่พึ่งนาฬิกาโซนของเครื่อง
+  function todayBangkok(now) {
+    const t = new Date((now ? now.getTime() : Date.now()) + 7 * 3600000);
+    return toISO(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
+  }
+  function monthsOf(cycle) { return cycle === 'month' ? 1 : cycle === 'quarter' ? 3 : cycle === 'year' ? 12 : 0; }
+
+  // วันหักถัดไป (รวมวันนี้) คำนวณจากวันตั้งต้นเสมอ ไม่ทบจากรอบก่อน; cycle/วันที่ผิด => null
+  function nextCharge(anchor, cycle, today) {
+    if (!isValidISODate(anchor) || !isValidISODate(today) || CYCLES.indexOf(cycle) < 0) return null;
+    if (anchor >= today) return anchor;
+    if (cycle === 'week') {
+      const k = Math.ceil(daysBetween(anchor, today) / 7);
+      return addDays(anchor, 7 * k);
+    }
+    const step = monthsOf(cycle);
+    const a = parseISO(anchor), t = parseISO(today);
+    const diff = (t.y - a.y) * 12 + (t.m - a.m);
+    let k = Math.max(0, Math.floor(diff / step));
+    let c = addMonths(anchor, k * step);
+    while (c < today) { k++; c = addMonths(anchor, k * step); }
+    return c;
+  }
+  // วันตั้งต้นจาก "หักทุกวันที่ N ของเดือน" : คืนวันที่จริงที่มีเลขวัน N เพื่อให้ nextCharge/addMonths ได้ผลถูกเสมอ
+  // N<=28 หรือเดือนนี้มีวัน N => วัน N ครั้งถัดไป (รวมวันนี้) ; N=29-31 และมีวันสิ้นเดือน (ที่สั้นกว่า N) ยังมาไม่ถึง
+  // => ใช้เดือนก่อนหน้าที่มีวัน N เป็นฐาน เพื่อไม่ให้ข้ามการหักวันสิ้นเดือนนั้น
+  function anchorForDay(day, today) {
+    if (!Number.isInteger(day) || day < 1 || day > 31 || !isValidISODate(today)) return null;
+    const t = parseISO(today);
+    const mk = off => { const total = t.y * 12 + (t.m - 1) + off; const y = Math.floor(total / 12), m = (total % 12) + 1; return { y, m, dim: daysInMonth(y, m) }; };
+    let up = null, clampedBefore = false;
+    for (let off = 0; off <= 13; off++) {
+      const c = mk(off);
+      if (c.dim >= day) { const iso = toISO(c.y, c.m, day); if (iso >= today) { up = iso; break; } }
+      else if (toISO(c.y, c.m, c.dim) >= today) clampedBefore = true;
+    }
+    if (!clampedBefore) return up;
+    for (let off = -1; off >= -14; off--) { const c = mk(off); if (c.dim >= day) return toISO(c.y, c.m, day); }
+    return up;
+  }
+  // ทุกวันหักในช่วง [from, to] (รวมปลายทั้งสอง) ใช้ nextCharge ซ้ำ จึงได้กฎวัน 29-31 เหมือนที่อื่น; ใส่เพดานกันวนไม่รู้จบ
+  function occurrencesInRange(anchor, cycle, from, to) {
+    const out = [];
+    if (!isValidISODate(anchor) || !isValidISODate(from) || !isValidISODate(to) || CYCLES.indexOf(cycle) < 0) return out;
+    let c = nextCharge(anchor, cycle, from);
+    for (let guard = 0; c && c <= to && guard < 400; guard++) { out.push(c); c = nextCharge(anchor, cycle, addDays(c, 1)); }
+    return out;
+  }
+  // เหมือน occurrencesInRange แต่นับย้อนก่อนวันตั้งต้นได้ (ใช้กับยอดรวมตั้งแต่เริ่มใช้) ; คิดจากวันตั้งต้นเสมอ ไม่ทบจากรอบก่อน กฎวัน 29-31 เหมือน nextCharge
+  function occurrencesAny(anchor, cycle, from, to) {
+    const out = [];
+    if (!isValidISODate(anchor) || !isValidISODate(from) || !isValidISODate(to) || CYCLES.indexOf(cycle) < 0 || from > to) return out;
+    if (cycle === 'week') {
+      let k = Math.ceil((dayNum(from) - dayNum(anchor)) / 7);
+      for (let g = 0; g < 4000; g++, k++) { const c = addDays(anchor, 7 * k); if (c > to) break; if (c >= from) out.push(c); }
+      return out;
+    }
+    const step = monthsOf(cycle), a = parseISO(anchor), f = parseISO(from);
+    let k = Math.floor(((f.y - a.y) * 12 + (f.m - a.m)) / step) - 1;
+    for (let g = 0; g < 1500; g++, k++) { const c = addMonths(anchor, k * step); if (c > to) break; if (c >= from) out.push(c); }
+    return out;
+  }
+  // ยอดจ่ายรวมตั้งแต่เริ่มใช้ (ประมาณ): นับทุกวันหักตั้งแต่ "เริ่มใช้เมื่อ" ถึงวันนี้ (หรือวันที่ยกเลิก) ด้วยราคาปัจจุบัน
+  // ไม่มีวันเริ่มใช้ => null (ไม่เดา) ; รายการทดลองฟรีเริ่มนับที่วันหักตั้งต้น (= วันเริ่มหักจริง) ; ยังไม่ถึงวันเริ่ม => 0 ครั้ง
+  function lifetimeTotal(item, today) {
+    if (!item || !isValidISODate(item.startedAt) || !isValidISODate(item.date) || !isValidISODate(today) || !(item.amount >= 0)) return null;
+    const from = item.trial && item.date > item.startedAt ? item.date : item.startedAt;
+    const end = isValidISODate(item.cancelledAt) && item.cancelledAt < today ? item.cancelledAt : today;
+    const occ = occurrencesAny(item.date, item.cycle, from, end);
+    return { count: occ.length, total: item.amount * occ.length, from: item.startedAt, to: end, first: occ[0] || null, last: occ.length ? occ[occ.length - 1] : null, notStarted: item.startedAt > today };
+  }
+  function monthlyCost(amount, cycle) {
+    return cycle === 'week' ? amount * 52 / 12 : cycle === 'month' ? amount : cycle === 'quarter' ? amount / 3 : amount / 12;
+  }
+  function daysUntil(dateISO, today) { return daysBetween(today, dateISO); }
+
+  // ---------- เก็บเงินล่วงหน้า ----------
+  const SAVE_MAX = { quarter: 3, year: 12 }, YM_RE = /^\d{4}-\d{2}$/;
+  function ymAdd(ym, k) { const t = +ym.slice(0, 4) * 12 + (+ym.slice(5, 7) - 1) + k; return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0'); }
+  // แผนเก็บเงินสำหรับการจ่ายครั้งถัดไป: เก็บ n เดือนติดกัน จบเดือนก่อนเดือนที่จ่าย (จ่าย ก.ย. เก็บ 8 เดือน = ม.ค.–ส.ค.)
+  // รอบถัดไปเริ่มนับใหม่เอง เพราะคิดจากวันจ่ายครั้งถัดไปเสมอ ; ยอดต่อเดือนปัดขึ้นเป็นบาทเต็ม (เก็บครบแล้วไม่ขาด)
+  function savingPlan(item, today) {
+    if (!item || item.cancelledAt || !SAVE_MAX[item.cycle] || !Number.isInteger(item.saveMonths) || item.saveMonths < 1) return null;
+    const due = nextCharge(item.date, item.cycle, today);
+    if (!due) return null;
+    const n = Math.min(item.saveMonths, SAVE_MAX[item.cycle]), cur = today.slice(0, 7);
+    const months = []; for (let k = n; k >= 1; k--) months.push(ymAdd(due.slice(0, 7), -k));
+    const got = new Set(item.savedMonths || []), saved = months.filter(m => got.has(m));
+    const per = Math.ceil(item.amount / n);
+    return { due, n, per, months, saved, cur, inWindow: months.indexOf(cur) >= 0, curSaved: got.has(cur),
+      missed: months.filter(m => m < cur && !got.has(m)), savedAmt: Math.min(item.amount, saved.length * per), done: saved.length >= n };
+  }
+  // แสดงวันที่เป็น พ.ศ. เช่น 9 ธ.ค. 2569
+  function fmtThai(s) { const p = parseISO(s); return p.d + ' ' + THAI_MONTHS[p.m - 1] + ' ' + (p.y + 543); }
+
+  // ---------- ตรวจและทำให้เป็นรูปมาตรฐาน (schema v2) ----------
+  function newId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  function isStr(v, max) { return typeof v === 'string' && v.length <= max; }
+
+  // คืน { item, errors:[{field,msg}] } ; ถ้ามี errors item จะเป็น null
+  function validateItem(raw) {
+    const errors = [];
+    const bad = (field, msg) => errors.push({ field, msg });
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { item: null, errors: [{ field: '(แถว)', msg: 'ไม่ใช่ข้อมูลรายการ' }] };
+    const it = {};
+    it.id = typeof raw.id === 'string' && ID_RE.test(raw.id) ? raw.id : newId();
+
+    if (typeof raw.name === 'string' && raw.name.trim() && raw.name.trim().length <= 200) it.name = raw.name.trim();
+    else bad('name', 'ต้องเป็นข้อความ 1 ถึง 200 ตัวอักษร');
+
+    const amt = typeof raw.amount === 'string' && raw.amount.trim() !== '' ? Number(raw.amount) : raw.amount;
+    if (typeof amt === 'number' && isFinite(amt) && amt >= 0 && amt <= 1e9) it.amount = amt;
+    else bad('amount', 'ต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป');
+
+    if (CYCLES.indexOf(raw.cycle) >= 0) it.cycle = raw.cycle; else bad('cycle', 'ต้องเป็น ' + CYCLES.join(' / '));
+    if (isValidISODate(raw.date)) it.date = raw.date; else bad('date', 'ต้องเป็นวันที่จริงรูปแบบ YYYY-MM-DD');
+
+    if (raw.status == null) it.status = 'keep';
+    else if (raw.status === 'review') it.status = 'keep'; // ของเก่า: ควรทบทวน -> ใช้อยู่
+    else if (STATUSES.indexOf(raw.status) >= 0) it.status = raw.status;
+    else bad('status', 'ต้องเป็น ' + STATUSES.join(' / '));
+
+    for (const f of ['channel', 'note', 'cancelUrl']) {
+      if (raw[f] == null) it[f] = '';
+      else if (isStr(raw[f], 2000)) it[f] = raw[f];
+      else bad(f, 'ต้องเป็นข้อความไม่เกิน 2000 ตัวอักษร');
+    }
+    // หมวดหมู่เป็นแค่การจัดกลุ่ม: ค่าที่ไม่รู้จัก (เช่นมาจากเวอร์ชันใหม่กว่า) ถือเป็น "ไม่ระบุ" แทนที่จะทำให้ทั้งไฟล์นำเข้าไม่ได้
+    it.category = typeof raw.category === 'string' && CATEGORY_KEYS.indexOf(raw.category) >= 0 ? raw.category : null;
+
+    if (raw.trial == null) it.trial = false;
+    else if (typeof raw.trial === 'boolean') it.trial = raw.trial;
+    else bad('trial', 'ต้องเป็น true/false');
+
+    if (raw.currency == null) it.currency = 'THB';
+    else if (typeof raw.currency === 'string' && /^[A-Z]{3}$/.test(raw.currency)) it.currency = raw.currency;
+    else bad('currency', 'ต้องเป็นรหัสสกุลเงิน 3 ตัวอักษร เช่น THB');
+
+    for (const f of ['startedAt', 'cancelledAt', 'lastReviewedAt']) {
+      if (raw[f] == null) it[f] = null;
+      else if (isValidISODate(raw[f])) it[f] = raw[f];
+      else bad(f, 'ต้องเป็นวันที่จริงหรือ null');
+    }
+    // เก็บเงินล่วงหน้า (ฟิลด์เสริม): saveMonths = เก็บกี่เดือนก่อนเดือนที่จ่าย ใช้ได้เฉพาะรอบ 3 เดือน/ปี ;
+    // savedMonths = เดือน 'YYYY-MM' ที่ผู้ใช้ติ๊กว่าเก็บแล้ว ; ค่าผิดรูปถือว่าไม่ได้ตั้ง (ไม่ทำให้ไฟล์นำเข้าไม่ได้ เหมือน category)
+    const smax = SAVE_MAX[it.cycle] || 0;
+    it.saveMonths = smax && Number.isInteger(raw.saveMonths) && raw.saveMonths >= 1 ? Math.min(raw.saveMonths, smax) : null;
+    it.savedMonths = Array.isArray(raw.savedMonths)
+      ? Array.from(new Set(raw.savedMonths.filter(m => typeof m === 'string' && YM_RE.test(m) && +m.slice(5) >= 1 && +m.slice(5) <= 12))).sort().slice(-36) : [];
+
+    if (raw.remindDaysBefore == null) it.remindDaysBefore = [1];
+    else if (Array.isArray(raw.remindDaysBefore) && raw.remindDaysBefore.length <= 5 &&
+             raw.remindDaysBefore.every(n => Number.isInteger(n) && n >= 0 && n <= 60)) {
+      it.remindDaysBefore = Array.from(new Set(raw.remindDaysBefore)).sort((a, b) => b - a);
+    } else bad('remindDaysBefore', 'ต้องเป็น array ของจำนวนเต็ม 0 ถึง 60 (ไม่เกิน 5 ค่า)');
+
+    return errors.length ? { item: null, errors } : { item: it, errors };
+  }
+
+  // งบรายเดือนรวม (บาท): ตัวเลข > 0 ไม่เกิน 1e9 ; ค่าอื่น = ไม่ตั้งงบ (null)
+  function validBudget(v) {
+    const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+    return typeof n === 'number' && isFinite(n) && n > 0 && n <= 1e9 ? n : null;
+  }
+
+  // ยอดหักจริงในช่วง [from, to] แยกตามหมวด (ไม่รวมรายการที่ยกเลิกแล้ว) ใช้วันหักชุดเดียวกับปฏิทิน
+  // คืน { total, count, rows:[{category|null, total, count}] } เรียงยอดมาก->น้อย (ยอดเท่ากันเรียงตามลำดับหมวด)
+  function sumByCategory(items, from, to) {
+    const map = new Map(); let total = 0, count = 0;
+    items.forEach(x => {
+      if (x.cancelledAt) return;
+      const n = occurrencesInRange(x.date, x.cycle, from, to).length;
+      if (!n) return;
+      const k = x.category && CATEGORY_KEYS.indexOf(x.category) >= 0 ? x.category : null;
+      const r = map.get(k) || { category: k, total: 0, count: 0 };
+      r.total += x.amount * n; r.count += n; map.set(k, r);
+      total += x.amount * n; count += n;
+    });
+    const ord = k => k === null ? 99 : CATEGORY_KEYS.indexOf(k);
+    const rows = Array.from(map.values()).sort((a, b) => (b.total - a.total) || (ord(a.category) - ord(b.category)));
+    return { total, count, rows };
+  }
+
+  const describeRow = (raw, i) => 'รายการที่ ' + (i + 1) + (raw && typeof raw.name === 'string' && raw.name ? ' ("' + raw.name.slice(0, 30) + '")' : '');
+
+  // แปลงรายการดิบทั้งชุด: ถูก => items, ผิด => bad[] (ไม่ทิ้งเงียบๆ)
+  function validateRows(rows) {
+    const items = [], bad = [], seen = new Set();
+    rows.forEach((raw, i) => {
+      const r = validateItem(raw);
+      if (!r.item) { bad.push({ index: i, raw, errors: r.errors }); return; }
+      if (seen.has(r.item.id)) r.item.id = newId(); // id ซ้ำในไฟล์เดียวกัน => ออก id ใหม่ ไม่ทิ้งข้อมูล
+      seen.add(r.item.id);
+      items.push(r.item);
+    });
+    return { items, bad };
+  }
+
+  // ---------- นำเข้า/ส่งออกไฟล์สำรอง ----------
+  function buildBackup(state, now) {
+    return JSON.stringify({
+      app: 'subscription-watcher', schemaVersion: SCHEMA_VERSION,
+      exportedAt: (now || new Date()).toISOString(), items: state.items, budget: validBudget(state.budget),
+      quarantine: state.quarantine || [] // รายการที่อ่านไม่ได้ เก็บไว้ในไฟล์สำรองด้วย (ตอนนำเข้าจะไม่ถูกใช้)
+    }, null, 2);
+  }
+  // all-or-nothing: ถ้ามีแถวผิดแม้แถวเดียว => ok:false และยังไม่แตะข้อมูลเดิม
+  function parseBackup(text) {
+    let data;
+    try { data = JSON.parse(text); } catch (e) { return { ok: false, errors: ['ไฟล์ไม่ใช่ JSON ที่อ่านได้'] }; }
+    let rows, version = 1, budget = null;
+    if (Array.isArray(data)) rows = data;
+    else if (data && typeof data === 'object' && Array.isArray(data.items)) {
+      rows = data.items;
+      budget = validBudget(data.budget);
+      version = data.schemaVersion == null ? 1 : data.schemaVersion;
+      if (!Number.isInteger(version) || version < 1) return { ok: false, errors: ['schemaVersion ไม่ถูกต้อง'] };
+      if (version > SCHEMA_VERSION) return { ok: false, errors: ['ไฟล์นี้มาจากเวอร์ชันที่ใหม่กว่า (schemaVersion ' + version + ') เปิดด้วยเวอร์ชันนี้ไม่ได้'] };
+    } else return { ok: false, errors: ['รูปแบบไฟล์ไม่ถูกต้อง: ต้องเป็นรายการ (array) หรือ {"items": [...]}'] };
+    if (!rows.length) return { ok: false, errors: ['ไฟล์ไม่มีรายการเลย'] };
+    if (rows.length > MAX_ROWS) return { ok: false, errors: ['ไฟล์มีรายการมากเกิน ' + MAX_ROWS] };
+    const { items, bad } = validateRows(rows);
+    if (bad.length) {
+      const errors = bad.slice(0, 10).map(b => describeRow(b.raw, b.index) + ': ' + b.errors.map(e => e.field + ' ' + e.msg).join(', '));
+      if (bad.length > 10) errors.push('...และอีก ' + (bad.length - 10) + ' รายการที่ผิด');
+      return { ok: false, errors, totalBad: bad.length };
+    }
+    return { ok: true, items, version, budget };
+  }
+  // category และการเก็บเงินไม่นับเป็นเนื้อหา: นำเข้าไฟล์เก่า (ยังไม่มีหมวด/ยังไม่ได้ติ๊กเก็บ) เข้ากับข้อมูลปัจจุบัน จะไม่ซ้ำเป็นสองรายการ
+  const contentKey = it => JSON.stringify(Object.assign({}, it, { id: null, category: null, saveMonths: null, savedMonths: null }));
+  // รวม: รายการที่เนื้อหาเหมือนเดิมเป๊ะ => ข้าม; id ชนแต่เนื้อหาต่าง => เก็บทั้งคู่ (ออก id ใหม่ให้ของที่นำเข้า)
+  function mergeItems(current, incoming) {
+    const ids = new Set(current.map(i => i.id));
+    const keys = new Set(current.map(contentKey));
+    const out = current.slice();
+    let added = 0, skipped = 0;
+    for (const it of incoming) {
+      if (keys.has(contentKey(it))) { skipped++; continue; }
+      const copy = Object.assign({}, it);
+      if (ids.has(copy.id)) copy.id = newId();
+      ids.add(copy.id); keys.add(contentKey(copy)); out.push(copy); added++;
+    }
+    return { items: out, added, skipped };
+  }
+
+  // ---------- โหลด/บันทึก state (storage = อะไรที่มี getItem/setItem) ----------
+  function emptyState(today) { return { schemaVersion: SCHEMA_VERSION, items: [], quarantine: [], lastBackupAt: null, createdAt: today, budget: null, readOnly: false }; }
+  function saveState(storage, state) {
+    if (state.readOnly) return { ok: false, error: 'readOnly' };
+    try {
+      storage.setItem(KEY_V2, JSON.stringify({
+        schemaVersion: SCHEMA_VERSION, items: state.items, quarantine: state.quarantine,
+        lastBackupAt: state.lastBackupAt, createdAt: state.createdAt, budget: validBudget(state.budget)
+      }));
+      return { ok: true };
+    } catch (e) { return { ok: false, error: String(e && e.message || e) }; }
+  }
+  function stashCorrupt(storage, key, raw, today) {
+    const k = key + '.corrupt-' + today + '-' + Date.now().toString(36);
+    try { storage.setItem(k, raw); return k; } catch (e) { return null; }
+  }
+  // ไม่ลบ/ทับข้อมูลเดิมในทุกกรณี: ข้อมูลเสียถูกเก็บสำเนาไว้, key v1 ไม่ถูกแตะ (ย้อนกลับได้)
+  function loadState(storage, today) {
+    const notices = [];
+    let corruptNotice = null;
+    const read = key => { try { return storage.getItem(key); } catch (e) { return null; } };
+    const fromRows = (rows, base) => {
+      const { items, bad } = validateRows(rows);
+      const st = Object.assign(emptyState(today), base, { items });
+      if (bad.length) {
+        st.quarantine = (st.quarantine || []).concat(bad.map(b => ({ raw: b.raw, errors: b.errors.map(e => e.field + ' ' + e.msg) })));
+        notices.push({ type: 'quarantine', count: bad.length });
+      }
+      return st;
+    };
+
+    const rawV2 = read(KEY_V2);
+    if (rawV2 != null) {
+      let obj = null;
+      try { obj = JSON.parse(rawV2); } catch (e) { obj = null; }
+      if (obj && typeof obj === 'object' && Array.isArray(obj.items)) {
+        if (obj.schemaVersion > SCHEMA_VERSION) {
+          notices.push({ type: 'newer-version', version: obj.schemaVersion });
+          const st = emptyState(today); st.readOnly = true; return { state: st, notices };
+        }
+        const st = fromRows(obj.items, {
+          quarantine: Array.isArray(obj.quarantine) ? obj.quarantine : [],
+          lastBackupAt: isValidISODate(obj.lastBackupAt) ? obj.lastBackupAt : null,
+          createdAt: isValidISODate(obj.createdAt) ? obj.createdAt : today,
+          budget: validBudget(obj.budget)
+        });
+        if (notices.length) saveState(storage, st);
+        return { state: st, notices };
+      }
+      const k = stashCorrupt(storage, KEY_V2, rawV2, today);
+      corruptNotice = { type: 'corrupt', key: k, recoveredFromV1: null };
+      notices.push(corruptNotice);
+      // ตกลงไปลองกู้จาก v1 ต่อ (เป็นสำเนาเก่าก่อนอัปเกรด การเปลี่ยนแปลงหลังจากนั้นอาจหาย)
+    }
+    const rawV1 = read(KEY_V1);
+    if (rawV1 != null) {
+      let arr = null;
+      try { arr = JSON.parse(rawV1); } catch (e) { arr = null; }
+      if (Array.isArray(arr)) {
+        const st = fromRows(arr, {});
+        if (corruptNotice) corruptNotice.recoveredFromV1 = st.items.length; // แจ้งข้อความเดียว ไม่แสดง "ย้ายข้อมูล" ซ้ำ
+        else notices.push({ type: 'migrated', count: st.items.length });
+        saveState(storage, st);
+        return { state: st, notices };
+      }
+      const k = stashCorrupt(storage, KEY_V1, rawV1, today);
+      notices.push({ type: 'corrupt', key: k });
+    }
+    return { state: emptyState(today), notices };
+  }
+
+  function backupStatus(state, today) {
+    if (!state.items.length) return { due: false };
+    const since = state.lastBackupAt || state.createdAt;
+    const days = daysBetween(since, today);
+    return { due: days > BACKUP_WARN_DAYS, days, never: !state.lastBackupAt };
+  }
+
+  // ---------- CSV ----------
+  const CYCLE_TH = { week: 'สัปดาห์', month: 'เดือน', quarter: '3 เดือน', year: 'ปี' };
+  const STATUS_TH = { keep: 'ใช้อยู่ คุ้ม', cancel: 'จะยกเลิก' };
+  function csvCell(v) {
+    let s = String(v == null ? '' : v);
+    if (/^[=+@\t\r]/.test(s) || (/^-/.test(s) && isNaN(Number(s)))) s = "'" + s; // กันสูตร Excel
+    return '"' + s.replace(/"/g, '""') + '"';
+  }
+  function buildCSV(items, today) {
+    const rows = [['ชื่อ', 'ราคา', 'รอบ', 'หักครั้งถัดไป', 'ต่อเดือนเฉลี่ย', 'ช่องทาง', 'สถานะ', 'หมายเหตุ', 'หมวดหมู่', 'เก็บล่วงหน้าต่อเดือน', 'เก็บแล้ว']];
+    items.forEach(x => {
+      const nxt = nextCharge(x.date, x.cycle, today), sp = savingPlan(x, today);
+      rows.push([x.name, x.amount, CYCLE_TH[x.cycle], nxt, monthlyCost(x.amount, x.cycle).toFixed(2), x.channel, STATUS_TH[x.status], x.note, CATEGORY_NAME[x.category] || '',
+        sp ? sp.per : '', sp ? sp.savedAmt : '']);
+    });
+    return '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
+  }
+
+  // ---------- ICS ----------
+  function utf8Len(ch) { const c = ch.codePointAt(0); return c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4; }
+  // พับบรรทัดที่ 75 octets (ไม่ผ่าตัวอักษรกลางคัน; ภาษาไทย 3 bytes/ตัว)
+  function foldLine(line) {
+    const out = []; let cur = '', bytes = 0;
+    for (const ch of line) {
+      const b = utf8Len(ch);
+      if (bytes + b > 75) { out.push(cur); cur = ' '; bytes = 1; }
+      cur += ch; bytes += b;
+    }
+    out.push(cur);
+    return out.join('\r\n');
+  }
+  const icsText = s => String(s == null ? '' : s).replace(/\r\n?|\n/g, '\n').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
+  // กฎซ้ำ สร้างจากวันตั้งต้น (anchor) เสมอ ไม่ใช่จากวันที่ถูกบีบแล้ว
+  //  วัน 31 => BYMONTHDAY=-1 ; วัน 29/30 => "วันสุดท้ายที่ไม่เกินวันนั้น" ด้วย BYSETPOS=-1 ; 29 ก.พ. รายปี => BYMONTH=2
+  function rruleFor(anchor, cycle) {
+    const a = parseISO(anchor);
+    if (cycle === 'week') return 'FREQ=WEEKLY';
+    if (cycle === 'year') {
+      if (a.m === 2 && a.d === 29) return 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1';
+      return 'FREQ=YEARLY';
+    }
+    const base = 'FREQ=MONTHLY' + (cycle === 'quarter' ? ';INTERVAL=3' : '');
+    if (a.d === 31) return base + ';BYMONTHDAY=-1';
+    if (a.d === 30) return base + ';BYMONTHDAY=28,29,30;BYSETPOS=-1';
+    if (a.d === 29) return base + ';BYMONTHDAY=28,29;BYSETPOS=-1';
+    return base;
+  }
+  function triggerFor(daysBefore) { // เตือนเวลา 09:00 ของวันก่อนหัก (all-day event เริ่ม 00:00)
+    const h = daysBefore * 24 - 9;
+    return h >= 0 ? '-PT' + h + 'H' : 'PT' + (-h) + 'H';
+  }
+  function buildICS(items, today, now) {
+    const stamp = (now || new Date()).toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+    const ymd = s => s.replace(/-/g, '');
+    const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//subscription-watcher//TH//', 'CALSCALE:GREGORIAN',
+      'X-WR-CALNAME:' + icsText('บริการรายเดือน')];
+    items.filter(x => !x.cancelledAt).forEach(x => {
+      const nxt = nextCharge(x.date, x.cycle, today);
+      if (!nxt) return;
+      const desc = (x.channel ? 'ช่องทาง: ' + x.channel + '\n' : '') + (x.note ? 'วิธียกเลิก/หมายเหตุ: ' + x.note : '') +
+        (x.cancelUrl ? '\nลิงก์ยกเลิก: ' + x.cancelUrl : '');
+      lines.push('BEGIN:VEVENT', 'UID:' + x.id + '@subscription-watcher', 'DTSTAMP:' + stamp,
+        'DTSTART;VALUE=DATE:' + ymd(nxt), 'DTEND;VALUE=DATE:' + ymd(addDays(nxt, 1)), 'RRULE:' + rruleFor(x.date, x.cycle),
+        'SUMMARY:' + icsText('หักเงิน ' + x.name + ' ' + x.amount + ' บาท'), 'DESCRIPTION:' + icsText(desc), 'TRANSP:TRANSPARENT');
+      (x.remindDaysBefore && x.remindDaysBefore.length ? x.remindDaysBefore : [1]).forEach(n => {
+        lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(n === 0 ? 'วันนี้หักเงิน ' + x.name : n === 1 ? 'พรุ่งนี้หักเงิน ' + x.name : 'อีก ' + n + ' วันหักเงิน ' + x.name),
+          'TRIGGER:' + triggerFor(n), 'END:VALARM');
+      });
+      lines.push('END:VEVENT');
+    });
+    lines.push('END:VCALENDAR');
+    return lines.map(foldLine).join('\r\n') + '\r\n';
+  }
+
+  return {
+    SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS, CATEGORIES, CATEGORY_KEYS, CATEGORY_NAME, validBudget, sumByCategory,
+    isValidISODate, parseISO, toISO, daysInMonth, dayNum, fromDayNum, addDays, addMonths, daysBetween,
+    todayBangkok, nextCharge, anchorForDay, savingPlan, ymAdd, occurrencesInRange, occurrencesAny, lifetimeTotal, monthlyCost, daysUntil, fmtThai, newId,
+    validateItem, validateRows, buildBackup, parseBackup, mergeItems,
+    emptyState, loadState, saveState, backupStatus, buildCSV, rruleFor, triggerFor, foldLine, buildICS
+  };
+});
