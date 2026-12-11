@@ -577,8 +577,9 @@
           '<div class="row" style="justify-content:space-between;gap:8px"><span class="xs mute">' + r.count + ' ครั้ง · ' + pctTxt(p) + '</span></div></div>' + icon('right', 's') + '</div>' +
           '<div class="mbar" aria-hidden="true"><i style="width:' + Math.max(p, 1.5).toFixed(1) + '%;background:' + m.c + '"></i></div></button></li>';
       }).join('');
-      body = '<section aria-labelledby="dnT" style="display:flex;flex-direction:column;gap:4px"><h2 id="dnT">แยกตามหมวด</h2>' +
-        '<ul class="mlist" aria-label="ยอดแยกตามหมวดหมู่ แตะเพื่อดูบริการในหมวด">' + list + '</ul></section>';
+      const catOpen = !!ui.repCatOpen;
+      body = '<section style="display:flex;flex-direction:column;gap:4px"><button type="button" class="drop" data-act="repCatToggle" aria-expanded="' + catOpen + '" aria-controls="catList"><span style="display:flex;flex-direction:column;text-align:left"><b id="dnT">แยกตามหมวด</b><span class="xs mute">' + S.rows.length + ' หมวด · ' + (catOpen ? 'แตะเพื่อซ่อน' : 'แตะเพื่อดูยอดแต่ละหมวด') + '</span></span>' + icon(catOpen ? 'chevU' : 'chevD', 's') + '</button>' +
+        (catOpen ? '<ul class="mlist" id="catList" aria-labelledby="dnT">' + list + '</ul>' : '') + '</section>';
       // ยอดแยกตามบริการ: รวมของแต่ละรายการในช่วงที่เลือก (ใช้การนับวันหักชุดเดียวกับยอดรวม จึงรวมกันได้เท่ากับ "รวม" ด้านบน)
       const svcRows = state.items.filter(x => !x.cancelledAt).map(x => { const n = L.occurrencesInRange(x.date, x.cycle, from, to).length; return { x, n, total: x.amount * n }; })
         .filter(r => r.n > 0).sort((a, b) => b.total - a.total || (a.x.name < b.x.name ? -1 : 1));
@@ -801,6 +802,7 @@
     themeSet: el => { if (window.SWTheme) window.SWTheme.set(el.dataset.v); render(); },
     repMode: el => { ui.rep.mode = el.dataset.v; render(); },
     repSvcAll: () => { ui.repAll = !ui.repAll; render(); },
+    repCatToggle: () => { ui.repCatOpen = !ui.repCatOpen; render(); },
     // จากหน้ารายละเอียด ไปหน้าแก้ไขแบบเปิด "ตัวเลือกเพิ่มเติม" ไว้แล้ว (ช่องเริ่มใช้อยู่ในนั้น)
     editStarted: () => { const id = curRoute.id; ui.draft = newDraft(id); ui.more = true; location.hash = '#/edit/' + id; },
     repPrev: () => repMove(-1), repNext: () => repMove(1),
