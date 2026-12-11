@@ -4,7 +4,7 @@
 (function () {
   var KEY = 'subscription-watcher-theme', root = document.documentElement;
   var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-  var COLORS = { light: '#FFFFFF', dark: '#141318' };
+  var COLORS = { light: '#FFFFFF', dark: '#0E1017' };
   function read() { try { var v = window.localStorage.getItem(KEY); return v === 'light' || v === 'dark' ? v : 'auto'; } catch (e) { return 'auto'; } }
   function resolve(pref) { return pref === 'auto' ? (mq && mq.matches ? 'dark' : 'light') : pref; }
   var pref = read(), cur = null;

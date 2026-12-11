@@ -294,17 +294,18 @@ dl.stats .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 /* ธีมมืด: ตั้งโดย theme.js ผ่าน data-theme="dark" (ตามโหมดเครื่อง หรือที่ผู้ใช้เลือกเอง) ; เลือกสีมืดแยกต่างหาก ไม่ได้กลับสีอัตโนมัติ */
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #141318; --card: #201E26; --ink: #F5F3F7; --mute: #B3AEBD; --line: #34313D; --field: #8E899B;
-  --accent: #F26A47; --on-accent: #1B1B1F; --accent-t: #FF9E80; --accent-d: #FFC2AE; --tint: #3A231C; --soft: #26242D;
-  --ok: #5BD69B; --ok-bg: #12301F; --ok-fg: #8EE8BC;
-  --warn: #F5A04A; --warn-bg: #3A2716; --warn-fg: #FFCB88;
-  --bad: #FF6B8A; --bad-bg: #4A1726; --bad-fg: #FFB5C5;
-  --on-ink: #141318; --on-bad: #2A0A14; --outer: #0C0B0F; --pillbg: #2A2830; --ph: #7D7889; --scrim: rgba(0,0,0,.62);
-  --sun: #FF9C6B; --sat-c: #8FB6FF; --out: #8E899B; --notice-btn: rgba(255,255,255,.14);
-  --hero-bg: #3A231C; --hero-sub: #D2C2BB; --hero-ink: #E6DAD4; --track: rgba(255,255,255,.14);
-  --dock: #26242D; --dock-ink: #B9B6C4; --dock-on: #FFFFFF; --dock-edge: rgba(255,255,255,.08); --dock-shadow: 0 10px 28px rgba(0,0,0,.5);
+  --bg: #0E1017; --card: #171A24; --ink: #F2F3F8; --mute: #9EA3B5; --line: #272B38; --field: #7D839A;
+  --accent: #5B4FE9; --on-accent: #FFFFFF; --accent-t: #A9A4FF; --accent-d: #C9C5FF; --tint: #1D2030; --soft: #1D2030;
+  --ok: #4ADE9A; --ok-bg: #11301F; --ok-fg: #6FE8B2;
+  --warn: #F5A83A; --warn-bg: #2C2314; --warn-fg: #F7C46A;
+  --bad: #FF6B8A; --bad-bg: #3A1522; --bad-fg: #FFB5C5;
+  --on-ink: #0E1017; --on-bad: #2A0A14; --outer: #090A0F; --pillbg: #25284D; --ph: #7D839A; --scrim: rgba(0,0,0,.65);
+  --sun: #FF9C6B; --sat-c: #8FB6FF; --out: #8A90A5; --notice-btn: rgba(255,255,255,.12);
+  --hero-bg: #171A24; --hero-sub: #A6ABBD; --hero-ink: #D3D6E3; --track: rgba(255,255,255,.12);
+  --dock: #171A24; --dock-ink: #9EA3B5; --dock-on: #A9A4FF; --dock-edge: rgba(255,255,255,.08); --dock-shadow: 0 10px 28px rgba(0,0,0,.55);
   --sk-keep: #5BE0A2; --sk-review: #FFB45E; --sk-cancel: #FF7E9A;
 }
+:root[data-theme="dark"] .hero { border: 1px solid var(--line); }
 :root[data-theme="dark"] .pill.trial { background: #2E2346; color: #C9B0FF; }
 :root[data-theme="dark"] .sw span::after { background: #F5F3F7; }
 :root[data-theme="dark"] .logo { filter: brightness(.92); }
@@ -356,3 +357,8 @@ dl.stats .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .drop b { font-size: 17px; line-height: 24px; font-weight: 700; }
 .drop svg.i { flex: none; color: var(--mute); }
 .drop:active { background: var(--line); }
+/* รายการแยกตามหมวดในหน้าแรก */
+.groups { display: flex; flex-direction: column; gap: 8px; }
+.grp { display: flex; flex-direction: column; gap: 4px; }
+.drop .dl { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.drop .dl b { font-size: 16px; line-height: 22px; }

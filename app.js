@@ -56,9 +56,9 @@
     telecom: { bg: '#EEEAFD', ink: '#5536C8' }, loan: { bg: '#FCE8E5', ink: '#A32D22' }, other: { bg: '#EFEEF3', ink: '#55516A' }, none: { bg: '#F1F0F4', ink: '#6B6780' }
   };
   const TINT_DARK = {
-    entertainment: { bg: '#1C2A42', ink: '#8DB8FF' }, music: { bg: '#3A2516', ink: '#FFB27A' }, cloud: { bg: '#12312B', ink: '#6FE0C4' },
-    work: { bg: '#362A10', ink: '#F5C451' }, learn: { bg: '#3A1C2B', ink: '#FF9CC8' }, health: { bg: '#15301B', ink: '#7EDB8E' },
-    telecom: { bg: '#2A2346', ink: '#BBA8FF' }, loan: { bg: '#3B1D1B', ink: '#FF9A90' }, other: { bg: '#2C2A33', ink: '#C4C0CF' }, none: { bg: '#2C2A33', ink: '#A9A5B5' }
+    entertainment: { bg: '#1C2A42', ink: '#8DB8FF' }, music: { bg: '#3A2837', ink: '#FFB27A' }, cloud: { bg: '#12312B', ink: '#6FE0C4' },
+    work: { bg: '#2F2C3A', ink: '#F5C451' }, learn: { bg: '#3A1C2B', ink: '#FF9CC8' }, health: { bg: '#15301B', ink: '#7EDB8E' },
+    telecom: { bg: '#2A2346', ink: '#BBA8FF' }, loan: { bg: '#3C2230', ink: '#FF9A90' }, other: { bg: '#2C2A33', ink: '#C4C0CF' }, none: { bg: '#2C2A33', ink: '#A9A5B5' }
   };
   const isDark = () => !!(window.SWTheme && window.SWTheme.resolved() === 'dark');
   let CAT = isDark() ? CAT_DARK : CAT_LIGHT, TINT = isDark() ? TINT_DARK : TINT_LIGHT;
@@ -90,7 +90,7 @@
   function clearUndo() { undoSnapshot = null; wipeSnapshot = null; notices = notices.filter(n => n.type !== 'import-done' && n.type !== 'wipe-done'); }
 
   // ---------- สถานะหน้าจอ ----------
-  const ui = { filter: 'all', sort: 'date', arch: false, calMonth: null, calSel: undefined, rep: { mode: 'month', ym: null, y: null }, rq: null, draft: null, more: false, installTab: 'android', prev: '' };
+  const ui = { filter: 'all', sort: 'date', arch: false, calMonth: null, calSel: undefined, rep: { mode: 'month', ym: null, y: null }, homeOpen: {}, rq: null, draft: null, more: false, installTab: 'android', prev: '' };
   let deferredPrompt = null;
 
   function enrich(items) {
@@ -219,7 +219,19 @@
       noticesHtml() + budgetNotice() + hero + rev + saveSec + upcoming +
       '<section aria-labelledby="allT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="allT">บริการทั้งหมด</h2><button type="button" class="icon-btn" data-act="openSort" aria-label="เรียงลำดับ">' + icon('sort') + '</button></div>' +
       '<div class="chips" role="group" aria-label="กรองตามสถานะ">' + chips + '</div>' +
-      (list.length ? '<div class="list flat">' + list.map(x => itemRow(x)).join('') + '</div>' : '<div class="upnone" style="text-align:center">ไม่มีรายการในหมวดนี้</div>') + '</section>' + arc;
+      (list.length ? groupedList(list) : '<div class="upnone" style="text-align:center">ไม่มีรายการในหมวดนี้</div>') + '</section>' + arc;
+  }
+  // รายการบริการแยกตามหมวด: แต่ละหมวดเป็นหัวข้อพับได้ (พับไว้ก่อน เหมือนหน้าสรุป) ; หมวดเรียงตามค่าใช้จ่ายต่อเดือนมากไปน้อย ไม่ระบุหมวดอยู่ท้ายสุด ; การเรียงภายในหมวดตามปุ่มเรียงลำดับ
+  function groupedList(list) {
+    const g = new Map();
+    list.forEach(x => { const k = x.category || 'none'; if (!g.has(k)) g.set(k, []); g.get(k).push(x); });
+    const groups = [...g.entries()].map(([k, items]) => ({ k, items, cost: items.reduce((s, x) => s + x.mcost, 0) }))
+      .sort((a, b) => (a.k === 'none') - (b.k === 'none') || b.cost - a.cost);
+    return '<div class="groups">' + groups.map(({ k, items, cost }) => {
+      const open = !!ui.homeOpen[k], id = 'hg-' + k;
+      return '<div class="grp"><button type="button" class="drop" data-act="homeCat" data-v="' + k + '" aria-expanded="' + open + '" aria-controls="' + id + '"><span class="dl">' + catTile(k === 'none' ? null : k, true) + '<span style="display:flex;flex-direction:column;text-align:left;min-width:0"><b>' + esc(catName(k === 'none' ? null : k)) + '</b><span class="xs mute">' + items.length + ' รายการ · ' + money(cost, 0) + '/เดือน</span></span></span>' + icon(open ? 'chevU' : 'chevD', 's') + '</button>' +
+        (open ? '<div class="list flat" id="' + id + '">' + items.map(x => itemRow(x)).join('') + '</div>' : '') + '</div>';
+    }).join('') + '</div>';
   }
   function viewWelcome() {
     return noticesHtml() + '<div class="center-col" style="padding-top:24px"><img class="logo" src="icons/icon-192.png" alt="" width="88" height="88"><div><h1>แจ้งเตือนบริการรายเดือน</h1><p class="mute" style="margin-top:4px">จดบริการที่ถูกหักเงินประจำ จะได้รู้ว่าเดือนนี้เสียเท่าไร อะไรจะหักเร็วๆ นี้ และอันไหนควรยกเลิก</p></div>' +
@@ -803,6 +815,7 @@
     repMode: el => { ui.rep.mode = el.dataset.v; render(); },
     repSvcAll: () => { ui.repAll = !ui.repAll; render(); },
     repCatToggle: () => { ui.repCatOpen = !ui.repCatOpen; render(); },
+    homeCat: el => { const k = el.dataset.v; ui.homeOpen[k] = !ui.homeOpen[k]; render(); },
     // จากหน้ารายละเอียด ไปหน้าแก้ไขแบบเปิด "ตัวเลือกเพิ่มเติม" ไว้แล้ว (ช่องเริ่มใช้อยู่ในนั้น)
     editStarted: () => { const id = curRoute.id; ui.draft = newDraft(id); ui.more = true; location.hash = '#/edit/' + id; },
     repPrev: () => repMove(-1), repNext: () => repMove(1),
