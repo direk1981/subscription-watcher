@@ -55,6 +55,14 @@
   };
   A.lineFile = () => { App.closeOverlay(); $('file').click(); };
 
+  // ---------- ส่งออกปฏิทิน: เบราว์เซอร์ในไลน์รับไฟล์ไม่เสถียร จึงพาไปเปิดใน Safari/Chrome ----------
+  if (isLine) {
+    A.ics = () => App.openOverlay('<h2 id="dlgT">ส่งเข้าปฏิทินมือถือ</h2>' +
+      '<p class="sm mute">เบราว์เซอร์ในไลน์บันทึกไฟล์ปฏิทินไม่ได้ ให้เปิดแอปใน Safari/Chrome แล้วกด “ส่งออก” ที่หน้านี้อีกครั้ง ข้อมูลที่จดในไลน์ให้ย้ายไปด้วยการสำรองและนำเข้าก่อน</p>' +
+      '<a class="btn primary block" href="' + esc(externalUrl().split('#')[0] + '#/settings') + '">เปิดใน Safari/Chrome</a>' +
+      '<button type="button" class="btn ghost block" data-act="close">ปิด</button>', {});
+  }
+
   // ---------- ข้อความเตือนที่หน้าแรก/ตั้งค่า (ปิดแล้วไม่ขึ้นอีก) ----------
   A.lineHide = () => { try { window.localStorage.setItem(HINT_KEY, '1'); } catch (e) { /* ignore */ } App.render(); };
 

@@ -211,7 +211,7 @@
     const upCard = x => { const m = TINT[catKey(x.category)]; return '<a class="up" href="#/item/' + esc(x.id) + '" style="background:' + m.bg + '" aria-label="' + esc(x.name + ' ' + money(x.amount) + ' หัก' + whenText(x.days)) + '"><span class="bd' + (x.days === 0 ? ' now' : '') + '">' + whenText(x.days) + '</span><span class="ic" style="color:' + m.ink + '">' + icon('c_' + catKey(x.category)) + '</span><span style="display:flex;flex-direction:column"><span class="nm">' + esc(x.name) + '</span><span class="am">' + money(x.amount) + '</span></span></a>'; };
     const soonSorted = soon.slice().sort((a, b) => a.days - b.days || b.amount - a.amount);
     const upcoming = '<section aria-labelledby="upT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="upT">หักเร็วๆ นี้' + (soon.length ? ' <span class="sm mute" style="font-weight:500">· 7 วัน ' + money(soonSum, 0) + '</span>' : '') + '</h2><a class="lk" href="#/calendar">ดูปฏิทิน</a></div>' +
-      (soon.length ? '<div class="ups">' + soonSorted.map(upCard).join('') + '</div>' : '<div class="upnone">ไม่มีรายการหักใน 7 วันนี้</div>') + '</section>';
+      (soon.length ? '<div class="ups">' + soonSorted.map(upCard).join('') + '</div>' : '<div class="upnone">ไม่มีรายการหักใน 7 วันนี้</div>') + '<a class="xs lk" href="#/settings" style="align-self:flex-start">อยากให้เตือนตอนไม่ได้เปิดแอป? ส่งเข้าปฏิทินมือถือ</a></section>';
     const arc = arch.length ? '<button type="button" class="disc" data-act="arch" aria-expanded="' + ui.arch + '"><span>ยกเลิกแล้ว (' + arch.length + ')</span>' + icon(ui.arch ? 'chevU' : 'chevD', 's') + '</button>' +
       (ui.arch ? '<div class="list flat">' + arch.map(x => itemRow(x, true)).join('') + '</div>' : '') : '';
     const tp = L.parseISO(tNow), wd = new Date(Date.UTC(tp.y, tp.m - 1, tp.d)).getUTCDay();
@@ -630,7 +630,7 @@
       '<div class="grid2"><button type="button" class="btn primary" style="font-size:14px" data-act="backup">' + icon('down', 's') + 'สำรอง</button><button type="button" class="btn" data-act="importPick">' + icon('up', 's') + 'นำเข้า</button></div></section>' +
       '<section class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px" aria-labelledby="thT"><div><h2 id="thT">ธีมสี</h2><p class="sm mute">ตามเครื่องจะสลับสว่าง/มืดเองตามการตั้งค่าของมือถือ</p></div>' + themeSeg() + '</section>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px"><div class="row" style="justify-content:space-between;min-height:60px"><div style="display:flex;flex-direction:column"><span style="font-weight:600">งบรายเดือน</span><span class="xs mute">' + (state.budget ? money(state.budget, 0) + ' ต่อเดือน · ดูผลในหน้าสรุป' : 'ยังไม่ตั้ง (ไม่บังคับ)') + '</span></div><button type="button" class="btn tint" style="min-height:44px;padding:0 16px;font-size:13px" data-act="budgetEdit">' + (state.budget ? 'แก้ไข' : 'ตั้งงบ') + '</button></div></section>' +
-      '<section class="card" style="border-radius:20px;padding:4px 16px 8px" aria-labelledby="exT"><h2 id="exT" style="padding-top:12px">ส่งออกเป็นไฟล์</h2>' + row('ตาราง CSV', 'เปิดใน Excel ภาษาไทยไม่เพี้ยน', 'csv', 'ส่งออก') + '</section>' +
+      '<section class="card" style="border-radius:20px;padding:4px 16px 8px" aria-labelledby="exT"><h2 id="exT" style="padding-top:12px">ส่งออกเป็นไฟล์</h2>' + row('ปฏิทินมือถือ (.ics)', 'ให้ปฏิทินเตือนก่อนวันหักเงิน แม้ไม่ได้เปิดแอป · ตามที่ตั้งเตือนไว้ในแต่ละรายการ', 'ics', 'ส่งออก') + row('ตาราง CSV', 'เปิดใน Excel ภาษาไทยไม่เพี้ยน', 'csv', 'ส่งออก') + '</section>' +
       '<a class="card" href="#/install" style="display:flex;align-items:center;justify-content:space-between;min-height:60px;border-radius:20px"><span style="display:flex;flex-direction:column"><span style="font-weight:600">ติดตั้งแอปและส่งความเห็น</span><span class="xs mute">เวอร์ชันทดสอบ ' + APP_VERSION + '</span></span>' + icon('right', 's') + '</a>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px;border-color:var(--bad)"><div class="row" style="justify-content:space-between;min-height:60px;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:600">ล้างข้อมูลทั้งหมด</span><span class="xs mute">ลบรายการ งบ และข้อมูลที่เก็บในเครื่องนี้ ย้อนคืนไม่ได้ (ไฟล์สำรองที่ดาวน์โหลดไว้ไม่ถูกลบ)</span></div><button type="button" class="btn bad" style="min-height:44px;padding:0 16px;font-size:13px;flex:none" data-act="wipeAsk">ล้าง</button></div></section>' +
       '<p class="xs mute" style="display:flex;gap:8px;align-items:flex-start;padding:0 8px">' + icon('shield', 's') + '<span>ไม่มีเซิร์ฟเวอร์ ไม่มีบัญชี ไม่เก็บสถิติการใช้งาน · วันที่คำนวณตามเขตเวลา Asia/Bangkok</span></p>';
@@ -864,6 +864,10 @@
     clearQuarantine: () => confirmDialog({ title: 'ลบรายการที่อ่านไม่ได้ถาวร?', body: 'แนะนำให้ดาวน์โหลดเก็บไว้ก่อน', ok: 'ลบทิ้ง', okClass: 'danger', fn: () => { clearUndo(); state.quarantine = []; persist(); render(); } }),
     backup: doBackup,
     importPick: () => $('file').click(),
+    ics: () => {
+      if (!activeItems().length) { toast('ยังไม่มีรายการที่ยังใช้อยู่'); return; }
+      saveFile('subscription-watcher.ics', L.buildICS(state.items, today()), 'text/calendar;charset=utf-8').then(ok => ok && toast('ส่งออกแล้ว เปิดไฟล์เพื่อเพิ่มลงปฏิทิน'));
+    },
     csv: () => { saveFile('subscriptions.csv', L.buildCSV(state.items, today()), 'text/csv;charset=utf-8').then(ok => ok && toast('ส่งออก CSV แล้ว')); },
     installTab: el => { ui.installTab = el.dataset.v; render(); },
     install: () => { if (!deferredPrompt) return; deferredPrompt.prompt(); deferredPrompt.userChoice.finally(() => { deferredPrompt = null; render(); }); }
