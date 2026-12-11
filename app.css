@@ -268,7 +268,7 @@ dl.stats .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .pnav .pl { font-weight: 700; font-size: 17px; line-height: 26px; white-space: nowrap; }
 .linkbtn { white-space: nowrap; background: none; border: none; color: var(--accent-t); font-weight: 600; font-size: 13px; line-height: 20px; padding: 6px 10px; margin: -6px 0; min-height: 32px; }
 .card .hint, .linkcard .hint { font-weight: 400; color: var(--mute); font-size: 12px; }
-.linkcard { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; text-align: left; }
+.linkcard { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; text-align: left; background: var(--soft); border: 1px solid var(--line); border-radius: 18px; padding: 10px 14px; color: var(--ink); }
 .hero .linkcard { background: var(--card); border: none; border-radius: 18px; padding: 10px 14px; color: var(--ink); }
 .hero .linkbtn { margin: -6px -10px -6px 0; min-height: 44px; }
 .mlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -348,3 +348,5 @@ dl.stats .stat:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .svc.on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
 .svc:active { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) { .svc:active { transform: none; } }
+.mrow a.mrowbtn { text-decoration: none; }
+.mrow a.mrowbtn:focus-visible { outline: 2px solid var(--accent-t); outline-offset: 2px; }

@@ -100,6 +100,29 @@
     for (let guard = 0; c && c <= to && guard < 400; guard++) { out.push(c); c = nextCharge(anchor, cycle, addDays(c, 1)); }
     return out;
   }
+  // เหมือน occurrencesInRange แต่นับย้อนก่อนวันตั้งต้นได้ (ใช้กับยอดรวมตั้งแต่เริ่มใช้) ; คิดจากวันตั้งต้นเสมอ ไม่ทบจากรอบก่อน กฎวัน 29-31 เหมือน nextCharge
+  function occurrencesAny(anchor, cycle, from, to) {
+    const out = [];
+    if (!isValidISODate(anchor) || !isValidISODate(from) || !isValidISODate(to) || CYCLES.indexOf(cycle) < 0 || from > to) return out;
+    if (cycle === 'week') {
+      let k = Math.ceil((dayNum(from) - dayNum(anchor)) / 7);
+      for (let g = 0; g < 4000; g++, k++) { const c = addDays(anchor, 7 * k); if (c > to) break; if (c >= from) out.push(c); }
+      return out;
+    }
+    const step = monthsOf(cycle), a = parseISO(anchor), f = parseISO(from);
+    let k = Math.floor(((f.y - a.y) * 12 + (f.m - a.m)) / step) - 1;
+    for (let g = 0; g < 1500; g++, k++) { const c = addMonths(anchor, k * step); if (c > to) break; if (c >= from) out.push(c); }
+    return out;
+  }
+  // ยอดจ่ายรวมตั้งแต่เริ่มใช้ (ประมาณ): นับทุกวันหักตั้งแต่ "เริ่มใช้เมื่อ" ถึงวันนี้ (หรือวันที่ยกเลิก) ด้วยราคาปัจจุบัน
+  // ไม่มีวันเริ่มใช้ => null (ไม่เดา) ; รายการทดลองฟรีเริ่มนับที่วันหักตั้งต้น (= วันเริ่มหักจริง) ; ยังไม่ถึงวันเริ่ม => 0 ครั้ง
+  function lifetimeTotal(item, today) {
+    if (!item || !isValidISODate(item.startedAt) || !isValidISODate(item.date) || !isValidISODate(today) || !(item.amount >= 0)) return null;
+    const from = item.trial && item.date > item.startedAt ? item.date : item.startedAt;
+    const end = isValidISODate(item.cancelledAt) && item.cancelledAt < today ? item.cancelledAt : today;
+    const occ = occurrencesAny(item.date, item.cycle, from, end);
+    return { count: occ.length, total: item.amount * occ.length, from: item.startedAt, to: end, first: occ[0] || null, last: occ.length ? occ[occ.length - 1] : null, notStarted: item.startedAt > today };
+  }
   function monthlyCost(amount, cycle) {
     return cycle === 'week' ? amount * 52 / 12 : cycle === 'month' ? amount : cycle === 'quarter' ? amount / 3 : amount / 12;
   }
@@ -430,7 +453,7 @@
   return {
     SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS, CATEGORIES, CATEGORY_KEYS, CATEGORY_NAME, validBudget, sumByCategory,
     isValidISODate, parseISO, toISO, daysInMonth, dayNum, fromDayNum, addDays, addMonths, daysBetween,
-    todayBangkok, nextCharge, anchorForDay, savingPlan, ymAdd, occurrencesInRange, monthlyCost, daysUntil, fmtThai, newId,
+    todayBangkok, nextCharge, anchorForDay, savingPlan, ymAdd, occurrencesInRange, occurrencesAny, lifetimeTotal, monthlyCost, daysUntil, fmtThai, newId,
     validateItem, validateRows, buildBackup, parseBackup, mergeItems,
     emptyState, loadState, saveState, backupStatus, buildCSV, rruleFor, triggerFor, foldLine, buildICS
   };

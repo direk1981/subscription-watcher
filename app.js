@@ -319,8 +319,19 @@
       (x.note ? '<section class="card" aria-labelledby="ntT"><h2 id="ntT" class="xs mute" style="font-size:12px;line-height:16px">บันทึก</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(x.note) + '</p></section>' : '') +
       (url ? '<a class="btn tint block" style="justify-content:space-between;min-height:48px;border-radius:16px" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"><span>เปิดหน้ายกเลิก · ' + esc(hostOf(url)) + '</span>' + icon('ext', 's') + '</a>'
         : x.cancelUrl ? '<div class="card sm" style="overflow-wrap:anywhere"><span class="xs mute">ลิงก์ยกเลิก (ไม่ใช่ลิงก์เว็บ จึงไม่ทำเป็นปุ่ม)</span><br>' + esc(x.cancelUrl) + '</div>' : '') +
-      saveDetail(x) + ask + (cancelled ? '' : '<button type="button" class="btn bad block" data-act="itemDone">ยกเลิกบริการแล้ว (ย้ายออกจากยอดรวม)</button>') +
+      paidSoFar(x) + saveDetail(x) + ask + (cancelled ? '' : '<button type="button" class="btn bad block" data-act="itemDone">ยกเลิกบริการแล้ว (ย้ายออกจากยอดรวม)</button>') +
       '<button type="button" class="btn ghost block" data-act="itemDelete">ลบรายการนี้</button>';
+  }
+
+  // ยอดจ่ายรวมตั้งแต่เริ่มใช้ (ประมาณ): ต้องมีวัน "เริ่มใช้เมื่อ" ; ไม่มี → ชวนใส่ ไม่เดาเอง ; ใช้ราคาปัจจุบันทุกครั้ง
+  function paidSoFar(x) {
+    const r = L.lifetimeTotal(x, today());
+    if (!r) return '<button type="button" class="linkcard" data-act="editStarted"><span style="display:flex;flex-direction:column;text-align:left"><b>ดูยอดจ่ายรวมตั้งแต่เริ่มใช้</b><span class="xs mute">ใส่วัน “เริ่มใช้เมื่อ” ของ ' + esc(x.name) + ' แอปจะรวมให้</span></span>' + icon('right', 's') + '</button>';
+    const cancelled = !!x.cancelledAt, y = d => L.parseISO(d).y + 543, sd = d => shortDate(d) + ' ' + y(d);
+    if (r.notStarted) return '<section class="card" aria-labelledby="psT" style="display:flex;flex-direction:column;gap:4px"><h2 id="psT">จ่ายมาแล้วทั้งหมด</h2><p class="sm mute">ยังไม่ถึงวันเริ่มใช้ (' + esc(sd(x.startedAt)) + ')</p></section>';
+    return '<section class="card" aria-labelledby="psT" style="display:flex;flex-direction:column;gap:6px"><div class="row" style="justify-content:space-between;align-items:flex-end;gap:12px"><div style="min-width:0"><h2 id="psT">จ่ายมาแล้วทั้งหมด</h2>' +
+      '<p class="xs mute">' + r.count + ' ครั้ง · ' + esc(sd(r.from)) + ' – ' + (cancelled ? esc(sd(r.to)) : 'วันนี้') + '</p></div><span class="num" style="font-size:26px;line-height:30px;font-weight:700;white-space:nowrap">' + money(r.total, 0) + '</span></div>' +
+      '<p class="xs mute">ประมาณจากราคาปัจจุบัน ' + money(x.amount, 0) + ' ต่อครั้ง ถ้าเคยเปลี่ยนราคาหรือแพ็กเกจ ยอดจริงอาจต่างไป</p></section>';
   }
 
   // หน้ารายละเอียด: ความคืบหน้าการเก็บเงิน + ปุ่มติ๊กทีละเดือน (เดือนที่ยังไม่ถึงติ๊กไม่ได้)
@@ -568,6 +579,17 @@
       }).join('');
       body = '<section aria-labelledby="dnT" style="display:flex;flex-direction:column;gap:4px"><h2 id="dnT">แยกตามหมวด</h2>' +
         '<ul class="mlist" aria-label="ยอดแยกตามหมวดหมู่ แตะเพื่อดูบริการในหมวด">' + list + '</ul></section>';
+      // ยอดแยกตามบริการ: รวมของแต่ละรายการในช่วงที่เลือก (ใช้การนับวันหักชุดเดียวกับยอดรวม จึงรวมกันได้เท่ากับ "รวม" ด้านบน)
+      const svcRows = state.items.filter(x => !x.cancelledAt).map(x => { const n = L.occurrencesInRange(x.date, x.cycle, from, to).length; return { x, n, total: x.amount * n }; })
+        .filter(r => r.n > 0).sort((a, b) => b.total - a.total || (a.x.name < b.x.name ? -1 : 1));
+      const SHOW = 6, shown = ui.repAll ? svcRows : svcRows.slice(0, SHOW), maxT = svcRows.length ? svcRows[0].total : 0;
+      const svcList = shown.map(r => { const k = CAT[catKey(r.x.category)];
+        return '<li class="mrow"><a class="mrowbtn" href="#/item/' + esc(r.x.id) + '" aria-label="' + esc(r.x.name + ' รวม ' + money(r.total, 0) + ' ' + r.n + ' ครั้ง') + '"><div class="row" style="gap:10px;min-width:0">' + catTile(r.x.category, true) + '<div style="min-width:0;flex:1"><div class="row" style="justify-content:space-between;gap:8px"><span class="mn">' + esc(r.x.name) + '</span><span class="num mv">' + money(r.total, 0) + '</span></div>' +
+          '<div class="row" style="justify-content:space-between;gap:8px"><span class="xs mute">' + (r.n > 1 ? money(r.x.amount, 0) + ' × ' + r.n + ' ครั้ง' : '1 ครั้ง · ' + money(r.x.amount, 0)) + ' · ' + pctTxt(pctOf(r.total)) + '</span></div></div>' + icon('right', 's') + '</div>' +
+          '<div class="mbar" aria-hidden="true"><i style="width:' + Math.max(maxT ? r.total / maxT * 100 : 0, 1.5).toFixed(1) + '%;background:' + k.c + '"></i></div></a></li>'; }).join('');
+      body += '<section aria-labelledby="svT" style="display:flex;flex-direction:column;gap:4px"><h2 id="svT">แยกตามบริการ <span class="hint">· ' + svcRows.length + ' รายการ</span></h2>' +
+        '<ul class="mlist" aria-label="ยอดแยกตามบริการ แตะเพื่อดูรายละเอียด">' + svcList + '</ul>' +
+        (svcRows.length > SHOW ? '<button type="button" class="btn ghost block" data-act="repSvcAll" aria-expanded="' + !!ui.repAll + '">' + (ui.repAll ? 'แสดงน้อยลง' : 'ดูทั้งหมด ' + svcRows.length + ' รายการ') + '</button>' : '') + '</section>';
     }
     // ยอดนับเฉพาะวันหักตั้งแต่วันตั้งต้นของแต่ละรายการ (ไม่เดาย้อนหลัง) ถ้ามีรายการที่เริ่มหลังต้นช่วง ต้องบอกให้ชัดว่ายอดอาจต่ำกว่าจริง
     const lateStart = from < tm + '-01' && state.items.some(i => !i.cancelledAt && i.date > from); // เตือนเฉพาะตอนดูช่วงที่เริ่มก่อนเดือนนี้
@@ -778,6 +800,9 @@
     },
     themeSet: el => { if (window.SWTheme) window.SWTheme.set(el.dataset.v); render(); },
     repMode: el => { ui.rep.mode = el.dataset.v; render(); },
+    repSvcAll: () => { ui.repAll = !ui.repAll; render(); },
+    // จากหน้ารายละเอียด ไปหน้าแก้ไขแบบเปิด "ตัวเลือกเพิ่มเติม" ไว้แล้ว (ช่องเริ่มใช้อยู่ในนั้น)
+    editStarted: () => { const id = curRoute.id; ui.draft = newDraft(id); ui.more = true; location.hash = '#/edit/' + id; },
     repPrev: () => repMove(-1), repNext: () => repMove(1),
     repNow: () => { ui.rep.ym = null; ui.rep.y = null; render(); },
     budgetView: el => { ui.rep = { mode: 'month', ym: el.dataset.ym, y: null }; ui.repJump = true; closeOverlay(); if (location.hash === '#/report') { ui.repJump = false; render(); } else location.hash = '#/report'; },
