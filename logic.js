@@ -12,7 +12,9 @@
   const SCHEMA_VERSION = 2;
   const KEY_V1 = 'subscription-watcher-v1';
   const KEY_V2 = 'subscription-watcher-v2';
-  const CYCLES = ['week', 'month', 'quarter', 'year'];
+  // 'quarter' (ราย 3 เดือน) เลิกให้เลือกในฟอร์มแล้ว แต่ยังต้องอ่านได้: ข้อมูลและไฟล์สำรองเก่าที่มีรายการรอบนี้ต้องนำเข้า/โหลดได้ (ไม่งั้นถูกกักกัน)
+  const CYCLES = ['day', 'week', 'month', 'quarter', 'year'];
+  const CYCLES_UI = ['day', 'week', 'month', 'year']; // รอบที่เลือกได้ตอนเพิ่มรายการใหม่
   const STATUSES = ['keep', 'cancel']; // สถานะ "review" (ควรทบทวน) ถูกเอาออกแล้ว ; ข้อมูล/ไฟล์สำรองเก่าที่มี review จะถูกแปลงเป็น keep ตอนอ่าน (ดู validateItem)
   // หมวดหมู่ (ฟิลด์เสริม category; ไม่ใส่ = null) รายการนี้ตายตัว ผู้ใช้เพิ่มหมวดเองยังไม่ได้
   // ไม่เพิ่ม SCHEMA_VERSION: ฟิลด์เสริมที่เวอร์ชันเก่าไม่รู้จักจะถูกข้ามเฉยๆ ไม่ทำให้เปิดไฟล์ไม่ได้
@@ -60,9 +62,15 @@
   function monthsOf(cycle) { return cycle === 'month' ? 1 : cycle === 'quarter' ? 3 : cycle === 'year' ? 12 : 0; }
 
   // วันหักถัดไป (รวมวันนี้) คำนวณจากวันตั้งต้นเสมอ ไม่ทบจากรอบก่อน; cycle/วันที่ผิด => null
-  function nextCharge(anchor, cycle, today) {
+  // end (ไม่บังคับ) = วันสิ้นสุด (รวมวันนั้น): ถ้าวันหักถัดไปเลยวันสิ้นสุด => null (ไม่มีการหักอีก) ; ไม่ใส่ = หักไปเรื่อยๆ
+  function nextCharge(anchor, cycle, today, end) {
+    const c = nextChargeRaw(anchor, cycle, today);
+    return c && isValidISODate(end) && c > end ? null : c;
+  }
+  function nextChargeRaw(anchor, cycle, today) {
     if (!isValidISODate(anchor) || !isValidISODate(today) || CYCLES.indexOf(cycle) < 0) return null;
     if (anchor >= today) return anchor;
+    if (cycle === 'day') return today;
     if (cycle === 'week') {
       const k = Math.ceil(daysBetween(anchor, today) / 7);
       return addDays(anchor, 7 * k);
@@ -93,17 +101,19 @@
     return up;
   }
   // ทุกวันหักในช่วง [from, to] (รวมปลายทั้งสอง) ใช้ nextCharge ซ้ำ จึงได้กฎวัน 29-31 เหมือนที่อื่น; ใส่เพดานกันวนไม่รู้จบ
-  function occurrencesInRange(anchor, cycle, from, to) {
+  function occurrencesInRange(anchor, cycle, from, to, end) {
     const out = [];
     if (!isValidISODate(anchor) || !isValidISODate(from) || !isValidISODate(to) || CYCLES.indexOf(cycle) < 0) return out;
-    let c = nextCharge(anchor, cycle, from);
-    for (let guard = 0; c && c <= to && guard < 400; guard++) { out.push(c); c = nextCharge(anchor, cycle, addDays(c, 1)); }
+    let c = nextCharge(anchor, cycle, from, end);
+    for (let guard = 0; c && c <= to && guard < 1000; guard++) { out.push(c); c = nextCharge(anchor, cycle, addDays(c, 1), end); }
     return out;
   }
   // เหมือน occurrencesInRange แต่นับย้อนก่อนวันตั้งต้นได้ (ใช้กับยอดรวมตั้งแต่เริ่มใช้) ; คิดจากวันตั้งต้นเสมอ ไม่ทบจากรอบก่อน กฎวัน 29-31 เหมือน nextCharge
-  function occurrencesAny(anchor, cycle, from, to) {
+  function occurrencesAny(anchor, cycle, from, to, end) {
     const out = [];
+    if (isValidISODate(end) && end < to) to = end;
     if (!isValidISODate(anchor) || !isValidISODate(from) || !isValidISODate(to) || CYCLES.indexOf(cycle) < 0 || from > to) return out;
+    if (cycle === 'day') { for (let c = from, g = 0; c <= to && g < 20000; g++, c = addDays(c, 1)) out.push(c); return out; }
     if (cycle === 'week') {
       let k = Math.ceil((dayNum(from) - dayNum(anchor)) / 7);
       for (let g = 0; g < 4000; g++, k++) { const c = addDays(anchor, 7 * k); if (c > to) break; if (c >= from) out.push(c); }
@@ -119,14 +129,17 @@
   function lifetimeTotal(item, today) {
     if (!item || !isValidISODate(item.startedAt) || !isValidISODate(item.date) || !isValidISODate(today) || !(item.amount >= 0)) return null;
     const from = item.trial && item.date > item.startedAt ? item.date : item.startedAt;
-    const end = isValidISODate(item.cancelledAt) && item.cancelledAt < today ? item.cancelledAt : today;
-    const occ = occurrencesAny(item.date, item.cycle, from, end);
+    let end = isValidISODate(item.cancelledAt) && item.cancelledAt < today ? item.cancelledAt : today;
+    if (isValidISODate(item.endDate) && item.endDate < end) end = item.endDate; // รายการที่ตั้งวันสิ้นสุด นับถึงวันสิ้นสุดเท่านั้น
+    const occ = occurrencesAny(item.date, item.cycle, from, end, item.endDate);
     return { count: occ.length, total: item.amount * occ.length, from: item.startedAt, to: end, first: occ[0] || null, last: occ.length ? occ[occ.length - 1] : null, notStarted: item.startedAt > today };
   }
   function monthlyCost(amount, cycle) {
-    return cycle === 'week' ? amount * 52 / 12 : cycle === 'month' ? amount : cycle === 'quarter' ? amount / 3 : amount / 12;
+    return cycle === 'day' ? amount * 365 / 12 : cycle === 'week' ? amount * 52 / 12 : cycle === 'month' ? amount : cycle === 'quarter' ? amount / 3 : amount / 12;
   }
   function daysUntil(dateISO, today) { return daysBetween(today, dateISO); }
+  // ตั้งวันสิ้นสุดไว้ และไม่เหลือวันหักอีกแล้ว (ยังไม่ได้กดยกเลิก) : ออกจากยอดรวม/รายการที่ใช้อยู่ เหมือนรายการที่ยกเลิก
+  function isEnded(item, today) { return !!item && !item.cancelledAt && isValidISODate(item.endDate) && nextCharge(item.date, item.cycle, today, item.endDate) === null; }
 
   // ---------- เก็บเงินล่วงหน้า ----------
   const SAVE_MAX = { quarter: 3, year: 12 }, YM_RE = /^\d{4}-\d{2}$/;
@@ -135,7 +148,7 @@
   // รอบถัดไปเริ่มนับใหม่เอง เพราะคิดจากวันจ่ายครั้งถัดไปเสมอ ; ยอดต่อเดือนปัดขึ้นเป็นบาทเต็ม (เก็บครบแล้วไม่ขาด)
   function savingPlan(item, today) {
     if (!item || item.cancelledAt || !SAVE_MAX[item.cycle] || !Number.isInteger(item.saveMonths) || item.saveMonths < 1) return null;
-    const due = nextCharge(item.date, item.cycle, today);
+    const due = nextCharge(item.date, item.cycle, today, item.endDate);
     if (!due) return null;
     const n = Math.min(item.saveMonths, SAVE_MAX[item.cycle]), cur = today.slice(0, 7);
     const months = []; for (let k = n; k >= 1; k--) months.push(ymAdd(due.slice(0, 7), -k));
@@ -195,6 +208,10 @@
       else if (isValidISODate(raw[f])) it[f] = raw[f];
       else bad(f, 'ต้องเป็นวันที่จริงหรือ null');
     }
+    // วันสิ้นสุด (ฟิลด์เสริม ไม่บังคับ): ว่าง/null = หักไปเรื่อยๆ ไม่มีวันหมดอายุ ; เป็นวันหักครั้งสุดท้ายที่ยังนับ (รวมวันนั้น)
+    if (raw.endDate == null || raw.endDate === '') it.endDate = null;
+    else if (isValidISODate(raw.endDate)) it.endDate = raw.endDate;
+    else bad('endDate', 'ต้องเป็นวันที่จริงหรือ null');
     // เก็บเงินล่วงหน้า (ฟิลด์เสริม): saveMonths = เก็บกี่เดือนก่อนเดือนที่จ่าย ใช้ได้เฉพาะรอบ 3 เดือน/ปี ;
     // savedMonths = เดือน 'YYYY-MM' ที่ผู้ใช้ติ๊กว่าเก็บแล้ว ; ค่าผิดรูปถือว่าไม่ได้ตั้ง (ไม่ทำให้ไฟล์นำเข้าไม่ได้ เหมือน category)
     const smax = SAVE_MAX[it.cycle] || 0;
@@ -223,7 +240,7 @@
     const map = new Map(); let total = 0, count = 0;
     items.forEach(x => {
       if (x.cancelledAt) return;
-      const n = occurrencesInRange(x.date, x.cycle, from, to).length;
+      const n = occurrencesInRange(x.date, x.cycle, from, to, x.endDate).length;
       if (!n) return;
       const k = x.category && CATEGORY_KEYS.indexOf(x.category) >= 0 ? x.category : null;
       const r = map.get(k) || { category: k, total: 0, count: 0 };
@@ -301,6 +318,7 @@
   // ---------- เตือนล่วงหน้า + ลายเซ็นของปฏิทินที่ส่งออก ----------
   // ค่าเริ่มต้นเตือนล่วงหน้า (วัน): ทดลองฟรี = 3,1,วันหัก ; รายปี/ราย 3 เดือน (ยอดก้อนใหญ่ ต้องเตรียมเงิน) = 7,1 ; อื่นๆ = 1
   function defaultReminders(trial, cycle) {
+    if (cycle === 'day') return []; // รายวัน: ไม่มีเตือนล่วงหน้า (เตือนทุกวันจะรบกวน)
     if (trial) return [3, 1, 0];
     if (cycle === 'year' || cycle === 'quarter') return [7, 1];
     return [1];
@@ -308,7 +326,7 @@
   // ลายเซ็นของข้อมูลที่อยู่ในไฟล์ปฏิทิน (เฉพาะรายการที่ยังใช้อยู่) ใช้เทียบว่าหลังส่งออกครั้งล่าสุดมีอะไรเปลี่ยนไหม
   // ไม่รวมวันนี้/เวลา จึงไม่เปลี่ยนเองเมื่อเวลาผ่านไป
   function icsSignature(items) {
-    const rows = (items || []).filter(x => !x.cancelledAt).map(x => [x.id, x.name, x.amount, x.cycle, x.date, x.remindDaysBefore || [1], x.channel || '', x.note || '', x.cancelUrl || '']);
+    const rows = (items || []).filter(x => !x.cancelledAt).map(x => { const r = [x.id, x.name, x.amount, x.cycle, x.date, x.remindDaysBefore || [1], x.channel || '', x.note || '', x.cancelUrl || '']; if (x.endDate) r.push(x.endDate); return r; });
     rows.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
     const s = JSON.stringify(rows);
     let h = 5381;
@@ -397,7 +415,7 @@
   }
 
   // ---------- CSV ----------
-  const CYCLE_TH = { week: 'สัปดาห์', month: 'เดือน', quarter: '3 เดือน', year: 'ปี' };
+  const CYCLE_TH = { day: 'วัน', week: 'สัปดาห์', month: 'เดือน', quarter: '3 เดือน', year: 'ปี' };
   const STATUS_TH = { keep: 'ใช้อยู่ คุ้ม', cancel: 'จะยกเลิก' };
   function csvCell(v) {
     let s = String(v == null ? '' : v);
@@ -405,11 +423,11 @@
     return '"' + s.replace(/"/g, '""') + '"';
   }
   function buildCSV(items, today) {
-    const rows = [['ชื่อ', 'ราคา', 'รอบ', 'หักครั้งถัดไป', 'ต่อเดือนเฉลี่ย', 'ช่องทาง', 'สถานะ', 'หมายเหตุ', 'หมวดหมู่', 'เก็บล่วงหน้าต่อเดือน', 'เก็บแล้ว']];
+    const rows = [['ชื่อ', 'ราคา', 'รอบ', 'หักครั้งถัดไป', 'ต่อเดือนเฉลี่ย', 'ช่องทาง', 'สถานะ', 'หมายเหตุ', 'หมวดหมู่', 'เก็บล่วงหน้าต่อเดือน', 'เก็บแล้ว', 'สิ้นสุด']];
     items.forEach(x => {
-      const nxt = nextCharge(x.date, x.cycle, today), sp = savingPlan(x, today);
+      const nxt = nextCharge(x.date, x.cycle, today, x.endDate), sp = savingPlan(x, today);
       rows.push([x.name, x.amount, CYCLE_TH[x.cycle], nxt, monthlyCost(x.amount, x.cycle).toFixed(2), x.channel, STATUS_TH[x.status], x.note, CATEGORY_NAME[x.category] || '',
-        sp ? sp.per : '', sp ? sp.savedAmt : '']);
+        sp ? sp.per : '', sp ? sp.savedAmt : '', x.endDate || '']);
     });
     return '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
   }
@@ -430,8 +448,14 @@
   const icsText = s => String(s == null ? '' : s).replace(/\r\n?|\n/g, '\n').replace(/[\\;,]/g, m => '\\' + m).replace(/\n/g, '\\n');
   // กฎซ้ำ สร้างจากวันตั้งต้น (anchor) เสมอ ไม่ใช่จากวันที่ถูกบีบแล้ว
   //  วัน 31 => BYMONTHDAY=-1 ; วัน 29/30 => "วันสุดท้ายที่ไม่เกินวันนั้น" ด้วย BYSETPOS=-1 ; 29 ก.พ. รายปี => BYMONTH=2
-  function rruleFor(anchor, cycle) {
+  // end (ไม่บังคับ) => ต่อท้าย UNTIL (วันที่ล้วน ตรงกับ DTSTART แบบ VALUE=DATE) ให้ปฏิทินหยุดนัดหลังวันสิ้นสุด
+  function rruleFor(anchor, cycle, end) {
+    const r = rruleCore(anchor, cycle);
+    return isValidISODate(end) ? r + ';UNTIL=' + end.replace(/-/g, '') : r;
+  }
+  function rruleCore(anchor, cycle) {
     const a = parseISO(anchor);
+    if (cycle === 'day') return 'FREQ=DAILY';
     if (cycle === 'week') return 'FREQ=WEEKLY';
     if (cycle === 'year') {
       if (a.m === 2 && a.d === 29) return 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=28,29;BYSETPOS=-1';
@@ -453,14 +477,14 @@
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//subscription-watcher//TH//', 'CALSCALE:GREGORIAN',
       'X-WR-CALNAME:' + icsText('บริการรายเดือน')];
     items.filter(x => !x.cancelledAt).forEach(x => {
-      const nxt = nextCharge(x.date, x.cycle, today);
+      const nxt = nextCharge(x.date, x.cycle, today, x.endDate);
       if (!nxt) return;
       const desc = (x.channel ? 'ช่องทาง: ' + x.channel + '\n' : '') + (x.note ? 'วิธียกเลิก/หมายเหตุ: ' + x.note : '') +
         (x.cancelUrl ? '\nลิงก์ยกเลิก: ' + x.cancelUrl : '');
       lines.push('BEGIN:VEVENT', 'UID:' + x.id + '@subscription-watcher', 'DTSTAMP:' + stamp,
-        'DTSTART;VALUE=DATE:' + ymd(nxt), 'DTEND;VALUE=DATE:' + ymd(addDays(nxt, 1)), 'RRULE:' + rruleFor(x.date, x.cycle),
+        'DTSTART;VALUE=DATE:' + ymd(nxt), 'DTEND;VALUE=DATE:' + ymd(addDays(nxt, 1)), 'RRULE:' + rruleFor(x.date, x.cycle, x.endDate),
         'SUMMARY:' + icsText('หักเงิน ' + x.name + ' ' + x.amount + ' บาท'), 'DESCRIPTION:' + icsText(desc), 'TRANSP:TRANSPARENT');
-      (x.remindDaysBefore && x.remindDaysBefore.length ? x.remindDaysBefore : [1]).forEach(n => {
+      (x.cycle === 'day' ? [] : x.remindDaysBefore && x.remindDaysBefore.length ? x.remindDaysBefore : [1]).forEach(n => { // รายวันไม่ใส่การเตือน (ไม่งั้นเด้งทุกวัน)
         lines.push('BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsText(n === 0 ? 'วันนี้หักเงิน ' + x.name : n === 1 ? 'พรุ่งนี้หักเงิน ' + x.name : 'อีก ' + n + ' วันหักเงิน ' + x.name),
           'TRIGGER:' + triggerFor(n), 'END:VALARM');
       });
@@ -471,10 +495,10 @@
   }
 
   return {
-    SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS, CATEGORIES, CATEGORY_KEYS, CATEGORY_NAME, validBudget, sumByCategory,
+    SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, CYCLES_UI, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS, CATEGORIES, CATEGORY_KEYS, CATEGORY_NAME, validBudget, sumByCategory,
     isValidISODate, parseISO, toISO, daysInMonth, dayNum, fromDayNum, addDays, addMonths, daysBetween,
     todayBangkok, nextCharge, anchorForDay, savingPlan, ymAdd, occurrencesInRange, occurrencesAny, lifetimeTotal, monthlyCost, daysUntil, fmtThai, newId,
-    validateItem, validateRows, buildBackup, parseBackup, mergeItems,
+    isEnded, validateItem, validateRows, buildBackup, parseBackup, mergeItems,
     emptyState, loadState, saveState, backupStatus, buildCSV, rruleFor, triggerFor, foldLine, buildICS, defaultReminders, icsSignature
   };
 });

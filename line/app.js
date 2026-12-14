@@ -13,7 +13,7 @@
   const MONTHS_FULL = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
   const MONTHS_SHORT = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
   const STATUS_SHORT = { keep: 'ใช้อยู่', cancel: 'จะยกเลิก' };
-  const UNIT = { week: 'สัปดาห์', month: 'เดือน', quarter: '3 เดือน', year: 'ปี' };
+  const UNIT = { day: 'วัน', week: 'สัปดาห์', month: 'เดือน', quarter: '3 เดือน', year: 'ปี' };
   const money = (n, max) => '฿' + Number(n).toLocaleString('th-TH', { maximumFractionDigits: max == null ? 2 : max });
   const shortDate = iso => { const p = L.parseISO(iso); return p.d + ' ' + MONTHS_SHORT[p.m - 1]; };
   // แสดงชื่อโดเมนบนปุ่มลิงก์ยกเลิก: ไฟล์สำรองที่ได้มาจากคนอื่นอาจใส่ลิงก์หลอกลวง ผู้ใช้จะได้เห็นปลายทางก่อนกด
@@ -96,12 +96,14 @@
   function enrich(items) {
     const t = today();
     return items.map(it => {
-      const nxt = L.nextCharge(it.date, it.cycle, t);
-      return Object.assign({}, it, { nxt, days: nxt ? L.daysUntil(nxt, t) : 9999, mcost: L.monthlyCost(it.amount, it.cycle) });
+      const nxt = L.nextCharge(it.date, it.cycle, t, it.endDate);
+      return Object.assign({}, it, { nxt, ended: L.isEnded(it, t), days: nxt ? L.daysUntil(nxt, t) : 9999, mcost: L.monthlyCost(it.amount, it.cycle) });
     });
   }
-  const activeItems = () => enrich(state.items.filter(i => !i.cancelledAt));
-  const archivedItems = () => enrich(state.items.filter(i => i.cancelledAt));
+  // ใช้อยู่ = ไม่ยกเลิก และยังมีวันหักเหลือ ; รายการที่ตั้งวันสิ้นสุดแล้วหมดวัน (ended) ย้ายไปหมวด "ยกเลิก/สิ้นสุดแล้ว" เหมือนรายการที่ยกเลิก
+  const liveItems = () => enrich(state.items.filter(i => !i.cancelledAt)); // รวมที่สิ้นสุดแล้ว (ปฏิทิน/รายงานย้อนหลังยังต้องเห็นวันหักในอดีต)
+  const activeItems = () => liveItems().filter(x => !x.ended);
+  const archivedItems = () => enrich(state.items.filter(i => i.cancelledAt || L.isEnded(i, today())));
   const findItem = id => state.items.find(i => i.id === id);
   const whenText = d => d === 0 ? 'วันนี้' : d > 0 ? 'อีก ' + d + ' วัน' : 'ผ่านมา ' + (-d) + ' วัน';
 
@@ -157,13 +159,14 @@
     const p = [];
     if (!noDays) { if (x.days === 0) p.push(pill('cancel', 'วันนี้')); else if (x.days > 0 && x.days <= 7) p.push(pill('review', 'อีก ' + x.days + ' วัน')); }
     if (x.trial) p.push(pill('trial', 'ทดลองฟรี'));
+    if (x.endDate && !x.ended && !x.cancelledAt) p.push(pill('trial', 'ถึง ' + shortDate(x.endDate)));
     if (x.status !== 'keep') p.push(pill(x.status, STATUS_SHORT[x.status]));
     return p.join('');
   }
   function itemRow(x, dim) {
     const whenCls = x.days === 0 ? 'today' : x.days <= 7 ? 'soon' : '';
     return '<a class="item' + (dim ? ' dim' : '') + '" href="#/item/' + esc(x.id) + '"><div class="row" style="min-width:0;gap:12px">' + catTile(x.category) + '<div class="main"><span class="name">' + esc(x.name) + '</span>' +
-      (dim ? '<span class="when">ยกเลิกแล้ว ' + esc(L.fmtThai(x.cancelledAt)) + '</span>' : '<div class="pills" style="align-items:center"><span class="when ' + whenCls + '">หัก ' + esc(shortDate(x.nxt)) + ' · ' + whenText(x.days) + '</span>' + itemPills(x, true) + '</div>') +
+      (dim ? '<span class="when">' + (x.cancelledAt ? 'ยกเลิกแล้ว ' + esc(L.fmtThai(x.cancelledAt)) : 'สิ้นสุดแล้ว ' + esc(L.fmtThai(x.endDate))) + '</span>' : '<div class="pills" style="align-items:center"><span class="when ' + whenCls + '">หัก ' + esc(shortDate(x.nxt)) + ' · ' + whenText(x.days) + '</span>' + itemPills(x, true) + '</div>') +
       '</div></div><div class="amt"><span class="num">' + money(x.amount) + '</span><span class="xs mute">/' + UNIT[x.cycle] + '</span></div></a>';
   }
   function navHtml(cur) {
@@ -217,7 +220,7 @@
     const soonSorted = soon.slice().sort((a, b) => a.days - b.days || b.amount - a.amount);
     const upcoming = '<section aria-labelledby="upT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="upT">หักเร็วๆ นี้' + (soon.length ? ' <span class="sm mute" style="font-weight:500">· 7 วัน ' + money(soonSum, 0) + '</span>' : '') + '</h2><a class="lk" href="#/calendar">ดูปฏิทิน</a></div>' +
       (soon.length ? '<div class="ups">' + soonSorted.map(upCard).join('') + '</div>' : '<div class="upnone">ไม่มีรายการหักใน 7 วันนี้</div>') + '<a class="xs lk" href="#/settings" style="align-self:flex-start">อยากให้เตือนตอนไม่ได้เปิดแอป? ส่งเข้าปฏิทินมือถือ</a></section>';
-    const arc = arch.length ? '<button type="button" class="disc" data-act="arch" aria-expanded="' + ui.arch + '"><span>ยกเลิกแล้ว (' + arch.length + ')</span>' + icon(ui.arch ? 'chevU' : 'chevD', 's') + '</button>' +
+    const arc = arch.length ? '<button type="button" class="disc" data-act="arch" aria-expanded="' + ui.arch + '"><span>ยกเลิก/สิ้นสุดแล้ว (' + arch.length + ')</span>' + icon(ui.arch ? 'chevU' : 'chevD', 's') + '</button>' +
       (ui.arch ? '<div class="list flat">' + arch.map(x => itemRow(x, true)).join('') + '</div>' : '') : '';
     const tp = L.parseISO(tNow), wd = new Date(Date.UTC(tp.y, tp.m - 1, tp.d)).getUTCDay();
     return '<header class="head home"><div class="t"><span class="sm mute">' + WEEKDAY_FULL[wd] + ' ' + tp.d + ' ' + MONTHS_FULL[tp.m - 1] + ' ' + (tp.y + 543) + '</span><h1>ค่าบริการของฉัน</h1></div><span class="cnt">' + act.length + ' บริการ</span></header>' +
@@ -250,7 +253,7 @@
     const [y, m] = ym.split('-').map(Number);
     const first = L.toISO(y, m, 1), last = L.toISO(y, m, L.daysInMonth(y, m));
     const ev = {};
-    activeItems().forEach(x => L.occurrencesInRange(x.date, x.cycle, first, last).forEach(d => { (ev[d] = ev[d] || []).push(x); }));
+    liveItems().forEach(x => L.occurrencesInRange(x.date, x.cycle, first, last, x.endDate).forEach(d => { (ev[d] = ev[d] || []).push(x); }));
     return { y, m, first, last, ev };
   }
   const compact = n => n >= 100000 ? Math.round(n / 1000) + 'k' : n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : Number(n).toLocaleString('th-TH', { maximumFractionDigits: 0 });
@@ -317,14 +320,14 @@
     const raw = findItem(id);
     if (!raw) return headBack('#/', 'ไม่พบรายการ', '') + '<div class="card empty">รายการนี้ถูกลบไปแล้ว</div>';
     const x = enrich([raw])[0];
-    const cancelled = !!x.cancelledAt;
+    const cancelled = !!x.cancelledAt, ended = !!x.ended;
     const url = safeUrl(x.cancelUrl);
     const stat = (k, v) => '<div class="stat"><dt>' + k + '</dt><dd>' + v + '</dd></div>';
-    const pills = (cancelled ? pill('cancel', 'ยกเลิกแล้ว') : itemPills(x));
+    const pills = (cancelled ? pill('cancel', 'ยกเลิกแล้ว') : ended ? pill('cancel', 'สิ้นสุดแล้ว') : itemPills(x));
     const hero = '<section class="hero" aria-label="การหักครั้งถัดไป">' + (pills ? '<div class="pills">' + pills + '</div>' : '') +
-      '<div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="lab">' + (cancelled ? 'ยกเลิกเมื่อ' : 'หักครั้งถัดไป') + '</div><div style="font-size:22px;line-height:30px;font-weight:600">' + esc(L.fmtThai(cancelled ? x.cancelledAt : x.nxt)) + '</div></div>' +
+      '<div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="lab">' + (cancelled ? 'ยกเลิกเมื่อ' : ended ? 'สิ้นสุดเมื่อ' : 'หักครั้งถัดไป') + '</div><div style="font-size:22px;line-height:30px;font-weight:600">' + esc(L.fmtThai(cancelled ? x.cancelledAt : ended ? x.endDate : x.nxt)) + '</div></div>' +
       '<div style="text-align:right"><div class="lab">ทุก ' + UNIT[x.cycle] + '</div><div class="num" style="font-size:26px;line-height:30px">' + money(x.amount) + '</div></div></div></section>';
-    const ask = cancelled
+    const ask = ended ? '<p class="sm mute">รายการนี้ถึงวันสิ้นสุดที่ตั้งไว้แล้ว ไม่มีการหักอีก · ถ้าจะให้หักต่อ ให้กด “แก้ไข” แล้วเปลี่ยนหรือลบวันสิ้นสุด</p>' : cancelled
       ? '<button type="button" class="btn tint block" data-act="reopen">เปิดใช้งานรายการนี้อีกครั้ง</button>'
       : '<section class="card ask" aria-labelledby="askT" style="border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:12px"><div><h2 id="askT">ยังใช้ ' + esc(x.name) + ' อยู่ไหม?</h2><p class="sm mute">' + (x.lastReviewedAt ? 'ทบทวนล่าสุด ' + esc(L.fmtThai(x.lastReviewedAt)) : 'ยังไม่เคยทบทวน') + ' ตอบแล้วแอปจะจำไว้ให้</p></div>' +
         '<div class="grid2"><button type="button" class="opt" data-act="itemKeep"><span style="font-weight:600;font-size:15px">ใช้ต่อ</span><small>บันทึกว่าตรวจแล้ววันนี้</small></button><button type="button" class="opt no" data-act="itemCancelMark"><span style="font-weight:600;font-size:15px">จะยกเลิก</span><small>ทำเครื่องหมายไว้ก่อน</small></button></div>' +
@@ -336,7 +339,7 @@
       (x.note ? '<section class="card" aria-labelledby="ntT"><h2 id="ntT" class="xs mute" style="font-size:12px;line-height:16px">บันทึก</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(x.note) + '</p></section>' : '') +
       (url ? '<a class="btn tint block" style="justify-content:space-between;min-height:48px;border-radius:16px" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"><span>เปิดหน้ายกเลิก · ' + esc(hostOf(url)) + '</span>' + icon('ext', 's') + '</a>'
         : x.cancelUrl ? '<div class="card sm" style="overflow-wrap:anywhere"><span class="xs mute">ลิงก์ยกเลิก (ไม่ใช่ลิงก์เว็บ จึงไม่ทำเป็นปุ่ม)</span><br>' + esc(x.cancelUrl) + '</div>' : '') +
-      paidSoFar(x) + saveDetail(x) + ask + (cancelled ? '' : '<button type="button" class="btn bad block" data-act="itemDone">ยกเลิกบริการแล้ว (ย้ายออกจากยอดรวม)</button>') +
+      paidSoFar(x) + saveDetail(x) + ask + (cancelled || ended ? '' : '<button type="button" class="btn bad block" data-act="itemDone">ยกเลิกบริการแล้ว (ย้ายออกจากยอดรวม)</button>') +
       '<button type="button" class="btn ghost block" data-act="itemDelete">ลบรายการนี้</button>';
   }
 
@@ -344,7 +347,7 @@
   function paidSoFar(x) {
     const r = L.lifetimeTotal(x, today());
     if (!r) return '<button type="button" class="linkcard" data-act="editStarted"><span style="display:flex;flex-direction:column;text-align:left"><b>ดูยอดจ่ายรวมตั้งแต่เริ่มใช้</b><span class="xs mute">ใส่วัน “เริ่มใช้เมื่อ” ของ ' + esc(x.name) + ' แอปจะรวมให้</span></span>' + icon('right', 's') + '</button>';
-    const cancelled = !!x.cancelledAt, y = d => L.parseISO(d).y + 543, sd = d => shortDate(d) + ' ' + y(d);
+    const cancelled = !!x.cancelledAt || !!x.ended, y = d => L.parseISO(d).y + 543, sd = d => shortDate(d) + ' ' + y(d);
     if (r.notStarted) return '<section class="card" aria-labelledby="psT" style="display:flex;flex-direction:column;gap:4px"><h2 id="psT">จ่ายมาแล้วทั้งหมด</h2><p class="sm mute">ยังไม่ถึงวันเริ่มใช้ (' + esc(sd(x.startedAt)) + ')</p></section>';
     return '<section class="card" aria-labelledby="psT" style="display:flex;flex-direction:column;gap:6px"><div class="row" style="justify-content:space-between;align-items:flex-end;gap:12px"><div style="min-width:0"><h2 id="psT">จ่ายมาแล้วทั้งหมด</h2>' +
       '<p class="xs mute">' + r.count + ' ครั้ง · ' + esc(sd(r.from)) + ' – ' + (cancelled ? esc(sd(r.to)) : 'วันนี้') + '</p></div><span class="num" style="font-size:26px;line-height:30px;font-weight:700;white-space:nowrap">' + money(r.total, 0) + '</span></div>' +
@@ -373,8 +376,8 @@
   function newDraft(id) {
     const it = id ? findItem(id) : null;
     if (id && !it) return null;
-    if (!it) return { id: null, name: '', amount: '', cycle: 'month', date: '', status: 'keep', trial: false, remind: [1], remindTouched: false, channel: '', cancelUrl: '', startedAt: '', note: '', category: null, saveOn: false, saveMonths: null, error: '' };
-    return { id: it.id, name: it.name, amount: String(it.amount), cycle: it.cycle, date: it.date, status: it.status, trial: it.trial, remind: (it.remindDaysBefore || [1]).slice(), remindTouched: !sameArr((it.remindDaysBefore || [1]), defRemind(it.trial, it.cycle)),
+    if (!it) return { id: null, name: '', amount: '', cycle: 'month', date: L.anchorForDay(31, today()) || '', dateAuto: true, endDate: '', status: 'keep', trial: false, remind: [1], remindTouched: false, channel: '', cancelUrl: '', startedAt: '', note: '', category: null, saveOn: false, saveMonths: null, error: '' };
+    return { id: it.id, name: it.name, amount: String(it.amount), cycle: it.cycle, date: it.date, dateAuto: false, endDate: it.endDate || '', status: it.status, trial: it.trial, remind: (it.remindDaysBefore || [1]).slice(), remindTouched: !sameArr((it.remindDaysBefore || [1]), defRemind(it.trial, it.cycle)),
       channel: it.channel || '', cancelUrl: it.cancelUrl || '', startedAt: it.startedAt || '', note: it.note || '', category: it.category || null, saveOn: !!it.saveMonths, saveMonths: it.saveMonths || null, error: '' };
   }
   function viewForm(id) {
@@ -385,11 +388,11 @@
     const f = (name, label, input, hint) => '<div class="field"><label for="f-' + name + '">' + label + (hint ? ' <span class="hint">' + hint + '</span>' : '') + '</label>' + input + '</div>';
     const val = v => esc(v);
     // หน้าเพิ่ม: สถานะเริ่มต้นคือ "ใช้อยู่" จึงย้ายปุ่มสถานะเข้าตัวเลือกเพิ่มเติม ; หน้าแก้ไขแสดงปุ่มสถานะตามเดิม
-    const statusInMore = !d.id;
+    const statusInMore = !d.id, daily = d.cycle === 'day'; // รายวัน: ไม่มีเตือนล่วงหน้า
     const statusField = '<div role="group" aria-labelledby="stl" class="field"><span id="stl" class="lbl">สถานะ</span><div class="seg" style="grid-template-columns:repeat(2,minmax(0,1fr))">' + seg + '</div></div>';
     const moreHint = (statusInMore && d.status !== 'keep' ? '<span class="xs" style="font-weight:600">ตั้งสถานะไว้: ' + STATUS_SHORT[d.status] + '</span>' : '') +
-      '<span class="xs" style="font-weight:600">เตือนล่วงหน้า: ' + esc(remindSummary(d.remind)) + '</span>';
-    const remindField = '<div class="field" role="group" aria-labelledby="rml"><span id="rml" class="lbl">เตือนล่วงหน้า <span class="hint">· ใช้กับปฏิทินมือถือ เลือกได้ไม่เกิน 5</span></span><div class="tags">' +
+      (daily ? '' : '<span class="xs" style="font-weight:600">เตือนล่วงหน้า: ' + esc(remindSummary(d.remind)) + '</span>');
+    const remindField = daily ? '' : '<div class="field" role="group" aria-labelledby="rml"><span id="rml" class="lbl">เตือนล่วงหน้า <span class="hint">· ใช้กับปฏิทินมือถือ เลือกได้ไม่เกิน 5</span></span><div class="tags">' +
       REMIND_CHOICES.map(n => '<button type="button" class="tagbtn' + (d.remind.indexOf(n) >= 0 ? ' on' : '') + '" data-act="remindTog" data-v="' + n + '" aria-pressed="' + (d.remind.indexOf(n) >= 0) + '">' + remindLabel(n) + '</button>').join('') + '</div></div>';
     const more = '<button type="button" class="btn tint block" style="justify-content:space-between;text-align:left;border-radius:16px" data-act="formMore" aria-expanded="' + ui.more + '"><span style="display:flex;flex-direction:column"><span>ตัวเลือกเพิ่มเติม · ' + (statusInMore ? 'สถานะ ' : '') + 'เตือนล่วงหน้า ลิงก์ยกเลิก เริ่มใช้ บันทึก</span>' + moreHint + '</span>' + icon(ui.more ? 'chevU' : 'chevD', 's') + '</button>' +
       (ui.more ? '<div class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:14px">' + (statusInMore ? statusField : '') + remindField +
@@ -401,8 +404,8 @@
       svcPicker(d) +
       f('name', 'ชื่อบริการ <span style="color:var(--bad)">*</span>', '<input id="f-name" data-f="name" type="text" maxlength="200" autocomplete="off" placeholder="แตะบริการด้านบน หรือพิมพ์ชื่อเอง" value="' + val(d.name) + '">') +
       '<div class="grid2" style="gap:12px">' + f('amount', 'ราคา (บาท) <span style="color:var(--bad)">*</span>', '<input id="f-amount" class="mono" data-f="amount" type="text" inputmode="decimal" placeholder="199" value="' + val(d.amount) + '">') +
-      f('cycle', 'รอบการหัก <span style="color:var(--bad)">*</span>', '<select id="f-cycle" data-f="cycle">' + L.CYCLES.map(c => '<option value="' + c + '"' + (d.cycle === c ? ' selected' : '') + '>' + ({ week: 'รายสัปดาห์', month: 'รายเดือน', quarter: 'ราย 3 เดือน', year: 'รายปี' })[c] + '</option>').join('') + '</select>') + '</div>' +
-      dateField(d) +
+      f('cycle', 'รอบการหัก <span style="color:var(--bad)">*</span>', '<select id="f-cycle" data-f="cycle">' + (L.CYCLES_UI.indexOf(d.cycle) < 0 ? L.CYCLES_UI.concat([d.cycle]) : L.CYCLES_UI).map(c => '<option value="' + c + '"' + (d.cycle === c ? ' selected' : '') + '>' + ({ day: 'รายวัน', week: 'รายสัปดาห์', month: 'รายเดือน', quarter: 'ราย 3 เดือน', year: 'รายปี' })[c] + '</option>').join('') + '</select>') + '</div>' +
+      dateField(d) + endField(d) +
 
       catPicker(d) + chanPicker(d) +
       (statusInMore ? '' : statusField) +
@@ -463,16 +466,24 @@
   function dayHintText(date) {
     if (!L.isValidISODate(date)) return 'เลือกวันที่ที่ถูกหักเงินในแต่ละเดือน';
     const n = L.nextCharge(date, 'month', today());
-    return 'หักครั้งถัดไป ' + L.fmtThai(n) + ' · ' + whenText(L.daysUntil(n, today()));
+    return (L.parseISO(date).d === 31 ? 'หักทุกสิ้นเดือน · ' : '') + 'หักครั้งถัดไป ' + L.fmtThai(n) + ' · ' + whenText(L.daysUntil(n, today()));
   }
   // รายเดือน (ส่วนใหญ่) เลือกแค่ "วันที่ของเดือน" ; รอบอื่นยังใช้ปฏิทินเต็มเพราะต้องรู้เดือน/วันในสัปดาห์
   function dateField(d) {
     const req = ' <span style="color:var(--bad)">*</span>';
+    if (d.cycle === 'day') return '<div class="field"><label for="f-date">เริ่มหักตั้งแต่วันที่' + req + ' <span class="hint">· หักทุกวันนับจากวันนี้</span></label><input id="f-date" data-f="date" type="date" value="' + esc(d.date) + '"></div>';
     if (d.cycle !== 'month') return '<div class="field"><label for="f-date">วันหักตั้งต้น' + req + ' <span class="hint">· ใส่ครั้งถัดไปหรือครั้งล่าสุดก็ได้</span></label><input id="f-date" data-f="date" type="date" value="' + esc(d.date) + '"></div>';
     const cur = L.isValidISODate(d.date) ? L.parseISO(d.date).d : 0;
     let opts = '<option value=""' + (cur ? '' : ' selected') + '>เลือกวัน</option>';
-    for (let i = 1; i <= 31; i++) opts += '<option value="' + i + '"' + (cur === i ? ' selected' : '') + '>' + i + '</option>';
+    opts += '<option value="31"' + (cur === 31 ? ' selected' : '') + '>สิ้นเดือน (ทุกเดือน)</option>'; // 31 = วันสุดท้ายของเดือนนั้นๆ (ก.พ. 28/29, เม.ย. 30) ตามตรรกะ clamp ของ addMonths
+    for (let i = 1; i <= 30; i++) opts += '<option value="' + i + '"' + (cur === i ? ' selected' : '') + '>' + i + '</option>';
     return '<div class="field"><label for="f-day">หักทุกวันที่' + req + '</label><select id="f-day" data-f="day">' + opts + '</select><span class="dayhint" id="dayHint" aria-live="polite">' + esc(dayHintText(d.date)) + '</span></div>';
+  }
+  // วันสิ้นสุด (ไม่บังคับ): ไม่ตั้ง = หักไปเรื่อยๆ ไม่มีวันหมดอายุ
+  function endField(d) {
+    const has = !!d.endDate;
+    return '<div class="field"><label for="f-endDate">วันสิ้นสุด <span class="hint">· ไม่บังคับ</span></label><div class="row" style="gap:8px"><input id="f-endDate" data-f="endDate" type="date" style="flex:1;min-width:0" value="' + esc(d.endDate) + '"' + (L.isValidISODate(d.date) ? ' min="' + esc(d.date) + '"' : '') + '>' + (has ? '<button type="button" class="btn tint" style="min-height:44px;flex:none" data-act="endClear">ล้าง</button>' : '') + '</div>' +
+      '<span class="dayhint" id="endHint">' + (has ? 'หักครั้งสุดท้ายไม่เกินวันที่ ' + esc(L.fmtThai(d.endDate)) : 'ไม่ตั้ง = หักไปเรื่อยๆ ไม่มีวันหมดอายุ') + '</span></div>';
   }
   function saveDraft() {
     const d = ui.draft; if (!d) return;
@@ -480,14 +491,15 @@
     const prev = d.id ? findItem(d.id) : null;
     // แก้ไข = เริ่มจากรายการเดิม แล้วทับเฉพาะช่องที่อยู่ในฟอร์ม (กัน lastReviewedAt / cancelledAt หาย)
     const raw = Object.assign({}, prev || {}, {
-      name: d.name, amount: String(d.amount).replace(/[,\s฿]/g, ''), cycle: d.cycle, date: d.date, status: d.status, trial: d.trial, remindDaysBefore: d.remind.slice(),
+      name: d.name, amount: String(d.amount).replace(/[,\s฿]/g, ''), cycle: d.cycle, date: d.date, status: d.status, trial: d.trial, remindDaysBefore: d.cycle === 'day' ? [] : d.remind.slice(), endDate: d.endDate || null,
       channel: d.channel.trim(), cancelUrl: d.cancelUrl.trim(), startedAt: d.startedAt || null, note: d.note.trim(), category: d.category || null,
       saveMonths: d.saveOn && SAVE_MAX_UI[d.cycle] ? (Number(d.saveMonths) || null) : null
     });
     if (!prev) delete raw.id;
+    if (raw.endDate && L.isValidISODate(raw.date) && L.isValidISODate(raw.endDate) && raw.endDate < raw.date) { d.error = 'วันสิ้นสุดต้องไม่ก่อนวันเริ่มหัก (' + L.fmtThai(raw.date) + ')'; render(); const el = $('f-endDate'); if (el) el.focus(); return; }
     const r = L.validateItem(raw);
     if (!r.item) {
-      const label = { name: 'ชื่อบริการ', amount: 'ราคา', date: 'วันหัก', cycle: 'รอบ', status: 'สถานะ', channel: 'ช่องทางจ่าย', cancelUrl: 'ลิงก์ยกเลิก', note: 'บันทึก', startedAt: 'วันเริ่มใช้', remindDaysBefore: 'เตือนล่วงหน้า' };
+      const label = { name: 'ชื่อบริการ', amount: 'ราคา', date: 'วันหัก', cycle: 'รอบ', status: 'สถานะ', channel: 'ช่องทางจ่าย', cancelUrl: 'ลิงก์ยกเลิก', note: 'บันทึก', startedAt: 'วันเริ่มใช้', remindDaysBefore: 'เตือนล่วงหน้า', endDate: 'วันสิ้นสุด' };
       d.error = 'กรอกไม่ครบหรือไม่ถูกต้อง: ' + r.errors.map(x => x.field === 'date' && !d.date ? 'ยังไม่ได้เลือกวันที่ถูกหักเงิน' : (label[x.field] || x.field) + ' ' + x.msg).join(' · ');
       if (r.errors.some(x => ['cancelUrl', 'note', 'startedAt', 'remindDaysBefore'].indexOf(x.field) >= 0)) ui.more = true;
       render(); const el = $('f-' + r.errors[0].field) || (r.errors[0].field === 'date' ? $('f-day') : null); if (el) el.focus(); else { const er = $('formErr'); if (er) er.scrollIntoView({ block: 'center' }); }
@@ -604,7 +616,7 @@
       body = '<section style="display:flex;flex-direction:column;gap:4px"><button type="button" class="drop" data-act="repCatToggle" aria-expanded="' + catOpen + '" aria-controls="catList"><span style="display:flex;flex-direction:column;text-align:left"><b id="dnT">แยกตามหมวด</b><span class="xs mute">' + S.rows.length + ' หมวด · ' + (catOpen ? 'แตะเพื่อซ่อน' : 'แตะเพื่อดูยอดแต่ละหมวด') + '</span></span>' + icon(catOpen ? 'chevU' : 'chevD', 's') + '</button>' +
         (catOpen ? '<ul class="mlist" id="catList" aria-labelledby="dnT">' + list + '</ul>' : '') + '</section>';
       // ยอดแยกตามบริการ: รวมของแต่ละรายการในช่วงที่เลือก (ใช้การนับวันหักชุดเดียวกับยอดรวม จึงรวมกันได้เท่ากับ "รวม" ด้านบน)
-      const svcRows = state.items.filter(x => !x.cancelledAt).map(x => { const n = L.occurrencesInRange(x.date, x.cycle, from, to).length; return { x, n, total: x.amount * n }; })
+      const svcRows = state.items.filter(x => !x.cancelledAt).map(x => { const n = L.occurrencesInRange(x.date, x.cycle, from, to, x.endDate).length; return { x, n, total: x.amount * n }; })
         .filter(r => r.n > 0).sort((a, b) => b.total - a.total || (a.x.name < b.x.name ? -1 : 1));
       const open = !!ui.repAll, maxT = svcRows.length ? svcRows[0].total : 0;
       const svcList = svcRows.map(r => { const k = CAT[catKey(r.x.category)];
@@ -642,7 +654,7 @@
       '<section class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px" aria-labelledby="thT"><div><h2 id="thT">ธีมสี</h2><p class="sm mute">ตามเครื่องจะสลับสว่าง/มืดเองตามการตั้งค่าของมือถือ</p></div>' + themeSeg() + '</section>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px"><div class="row" style="justify-content:space-between;min-height:60px"><div style="display:flex;flex-direction:column"><span style="font-weight:600">งบรายเดือน</span><span class="xs mute">' + (state.budget ? money(state.budget, 0) + ' ต่อเดือน · ดูผลในหน้าสรุป' : 'ยังไม่ตั้ง (ไม่บังคับ)') + '</span></div><button type="button" class="btn tint" style="min-height:44px;padding:0 16px;font-size:13px" data-act="budgetEdit">' + (state.budget ? 'แก้ไข' : 'ตั้งงบ') + '</button></div></section>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px 8px" aria-labelledby="exT"><h2 id="exT" style="padding-top:12px">ส่งออกเป็นไฟล์</h2>' + row('ปฏิทินมือถือ (.ics)', 'ให้ปฏิทินเตือนก่อนวันหักเงิน แม้ไม่ได้เปิดแอป · ตามที่ตั้งเตือนไว้ในแต่ละรายการ', 'ics', 'ส่งออก') + row('ตาราง CSV', 'เปิดใน Excel ภาษาไทยไม่เพี้ยน', 'csv', 'ส่งออก') + '</section>' +
-      '<a class="card" href="#/install" style="display:flex;align-items:center;justify-content:space-between;min-height:60px;border-radius:20px"><span style="display:flex;flex-direction:column"><span style="font-weight:600">ติดตั้งแอปและส่งความเห็น</span><span class="xs mute">เวอร์ชันทดสอบ ' + APP_VERSION + '</span></span>' + icon('right', 's') + '</a>' +
+      '<section class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:6px" aria-labelledby="fbT"><h2 id="fbT">ส่งความคิดเห็น</h2><p class="sm mute">แอปไม่เก็บสถิติ จึงรู้ปัญหาก็ต่อเมื่อคุณบอก</p><p class="sm">' + (FEEDBACK_NOTE ? esc(FEEDBACK_NOTE) : 'บอกคนที่ส่งแอปนี้ให้คุณได้เลย') + '</p><p class="xs mute">เวอร์ชันทดสอบ ' + APP_VERSION + '</p></section>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px;border-color:var(--bad)"><div class="row" style="justify-content:space-between;min-height:60px;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:600">ล้างข้อมูลทั้งหมด</span><span class="xs mute">ลบรายการ งบ และข้อมูลที่เก็บในเครื่องนี้ ย้อนคืนไม่ได้ (ไฟล์สำรองที่ดาวน์โหลดไว้ไม่ถูกลบ)</span></div><button type="button" class="btn bad" style="min-height:44px;padding:0 16px;font-size:13px;flex:none" data-act="wipeAsk">ล้าง</button></div></section>' +
       '<p class="xs mute" style="display:flex;gap:8px;align-items:flex-start;padding:0 8px">' + icon('shield', 's') + '<span>ไม่มีเซิร์ฟเวอร์ ไม่มีบัญชี ไม่เก็บสถิติการใช้งาน · วันที่คำนวณตามเขตเวลา Asia/Bangkok</span></p>';
   }
@@ -794,7 +806,7 @@
     calGoMonth: el => { ui.calMonth = el.dataset.ym; ui.calSel = ui.calMonth === today().slice(0, 7) ? today() : null; closeOverlay(); render(); },
     catDetail: el => {
       const R = ui.repRange; if (!R) return; const key = el.dataset.v || null;
-      const rows = state.items.filter(x => !x.cancelledAt && (x.category || null) === key).map(x => ({ x, n: L.occurrencesInRange(x.date, x.cycle, R.from, R.to).length })).filter(r => r.n > 0).sort((a, b) => b.x.amount * b.n - a.x.amount * a.n);
+      const rows = state.items.filter(x => !x.cancelledAt && (x.category || null) === key).map(x => ({ x, n: L.occurrencesInRange(x.date, x.cycle, R.from, R.to, x.endDate).length })).filter(r => r.n > 0).sort((a, b) => b.x.amount * b.n - a.x.amount * a.n);
       const tot = rows.reduce((s, r) => s + r.x.amount * r.n, 0), cnt = rows.reduce((s, r) => s + r.n, 0);
       const list = rows.map(r => '<a class="item" href="#/item/' + esc(r.x.id) + '"><div class="row" style="min-width:0"><span class="sh">' + shape(r.x.status) + '</span><div class="main"><span class="name">' + esc(r.x.name) + '</span><span class="when">' + STATUS_SHORT[r.x.status] + ' · ' + money(r.x.amount) + ' × ' + r.n + ' ครั้ง</span></div></div><span class="num">' + money(r.x.amount * r.n) + '</span></a>').join('');
       openOverlay('<div class="row" style="gap:10px">' + catTile(key, false) + '<div style="min-width:0"><h2 id="dlgT">' + esc(catName(key)) + '</h2><p class="xs mute">' + esc(R.where) + ' · รวม ' + money(tot, 0) + ' · ' + cnt + ' ครั้ง</p></div></div>' +
@@ -860,6 +872,7 @@
       clearUndo(); persist(); render();
       toast(on ? 'เก็บเงิน ' + it.name + ' เดือน ' + ymShort(ym) + ' แล้ว' : 'ยกเลิกการติ๊กเดือน ' + ymShort(ym));
     },
+    endClear: () => { ui.draft.endDate = ''; render(); const e = $('f-endDate'); if (e) e.focus(); },
     formTrial: () => { const d = ui.draft; d.trial = !d.trial; if (!d.remindTouched) d.remind = defRemind(d.trial, d.cycle); render(); },
     remindTog: el => {
       const d = ui.draft; if (!d) return; const n = Number(el.dataset.v), i = d.remind.indexOf(n);
@@ -912,8 +925,10 @@
   document.addEventListener('input', ev => { // เก็บค่าที่พิมพ์ลง draft โดยไม่ render ใหม่ (เคอร์เซอร์ไม่กระโดด)
     const t = ev.target; if (!ui.draft || !t.dataset || !t.dataset.f) return;
     ui.draft[t.dataset.f] = t.value;
+    if (t.dataset.f === 'day' || t.dataset.f === 'date') ui.draft.dateAuto = false;
+    if (t.dataset.f === 'endDate') { const h = $('endHint'); if (h) h.textContent = t.value ? 'หักครั้งสุดท้ายไม่เกินวันที่ ' + L.fmtThai(t.value) : 'ไม่ตั้ง = หักไปเรื่อยๆ ไม่มีวันหมดอายุ'; if (!!t.value !== !!(document.querySelector('[data-act="endClear"]'))) render(); }
     if (t.dataset.f === 'day') { const n = Number(t.value); ui.draft.date = n ? (L.anchorForDay(n, today()) || '') : ''; const h = $('dayHint'); if (h) h.textContent = dayHintText(ui.draft.date); }
-    else if (t.dataset.f === 'cycle') { if (!ui.draft.remindTouched) ui.draft.remind = defRemind(ui.draft.trial, ui.draft.cycle); render(); const c = $('f-cycle'); if (c) c.focus(); } // รอบเปลี่ยน → ช่องวันหักเปลี่ยนรูป (เลือกวัน ↔ ปฏิทิน)
+    else if (t.dataset.f === 'cycle') { const dr = ui.draft; if (!dr.remindTouched || !dr.remind.length) dr.remind = defRemind(dr.trial, dr.cycle); if (dr.dateAuto) dr.date = dr.cycle === 'month' ? (L.anchorForDay(31, today()) || '') : dr.cycle === 'day' ? today() : ''; render(); const c = $('f-cycle'); if (c) c.focus(); } // รอบเปลี่ยน → ช่องวันหักเปลี่ยนรูป (เลือกวัน ↔ ปฏิทิน)
     if (['amount', 'date', 'saveMonths'].indexOf(t.dataset.f) >= 0) { const h = $('saveHint'); if (h) h.textContent = saveHintText(ui.draft); }
   });
   window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredPrompt = e; if (curRoute.name === 'install') render(); });
