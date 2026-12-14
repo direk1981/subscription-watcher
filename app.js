@@ -158,7 +158,7 @@
     const p = [];
     if (!noDays) { if (x.days === 0) p.push(pill('cancel', 'วันนี้')); else if (x.days > 0 && x.days <= 7) p.push(pill('review', 'อีก ' + x.days + ' วัน')); }
     if (x.trial) p.push(pill('trial', 'ทดลองฟรี'));
-    if (x.endDate && !x.ended && !x.cancelledAt) p.push(pill('trial', 'ถึง ' + shortDate(x.endDate)));
+    if (x.endDate && !x.ended && !x.cancelledAt) { const ip = L.installmentProgress(x, today()); p.push(pill('trial', ip ? 'งวด ' + ip.paid + '/' + ip.total : 'ถึง ' + shortDate(x.endDate))); }
     if (x.status !== 'keep') p.push(pill(x.status, STATUS_SHORT[x.status]));
     return p.join('');
   }
@@ -178,6 +178,12 @@
   const headBack = (href, title, sub, right) => '<header class="head"><div class="l"><a class="icon-btn" href="' + href + '" aria-label="กลับ">' + icon('back') + '</a><div class="t"><h1>' + esc(title) + '</h1>' + (sub ? '<p class="sm mute">' + esc(sub) + '</p>' : '') + '</div></div>' + (right || '') + '</header>';
 
   // ---------- หน้าแรก ----------
+  // ทดลองฟรีที่จะเริ่มหักจริงภายใน 7 วัน: การ์ดเดียว (สูงสุด 3 บรรทัด) แตะ "ดู" ไปหน้ารายการที่ใกล้สุด เพื่อกดยกเลิกก่อนโดนหัก
+  function trialNotice(act, t) {
+    const r = L.trialAlerts(act, t, 7); if (!r.length) return '';
+    const lines = r.slice(0, 3).map(({ item, days }) => '<div><b>' + esc(item.name) + '</b> เริ่มหัก ' + money(item.amount, 0) + ' · ' + whenText(days) + '</div>').join('') + (r.length > 3 ? '<div>และอีก ' + (r.length - 3) + ' รายการ</div>' : '');
+    return '<div class="notice" role="status"><div class="tx"><b>ทดลองฟรีใกล้หมด</b>' + lines + '</div><a class="btn" href="#/item/' + esc(r[0].item.id) + '">ดู</a></div>';
+  }
   function viewHome() {
     const act = activeItems(), arch = archivedItems();
     if (!state.items.length && !state.quarantine.length) return viewWelcome();
@@ -219,11 +225,12 @@
     const soonSorted = soon.slice().sort((a, b) => a.days - b.days || b.amount - a.amount);
     const upcoming = '<section aria-labelledby="upT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="upT">หักเร็วๆ นี้' + (soon.length ? ' <span class="sm mute" style="font-weight:500">· 7 วัน ' + money(soonSum, 0) + '</span>' : '') + '</h2><a class="lk" href="#/calendar">ดูปฏิทิน</a></div>' +
       (soon.length ? '<div class="ups">' + soonSorted.map(upCard).join('') + '</div>' : '<div class="upnone">ไม่มีรายการหักใน 7 วันนี้</div>') + '<a class="xs lk" href="#/settings" style="align-self:flex-start">อยากให้เตือนตอนไม่ได้เปิดแอป? ส่งเข้าปฏิทินมือถือ</a></section>';
-    const arc = arch.length ? '<button type="button" class="disc" data-act="arch" aria-expanded="' + ui.arch + '"><span>ยกเลิก/สิ้นสุดแล้ว (' + arch.length + ')</span>' + icon(ui.arch ? 'chevU' : 'chevD', 's') + '</button>' +
+    const sv = L.savedSummary(state.items);
+    const arc = arch.length ? '<button type="button" class="disc" data-act="arch" aria-expanded="' + ui.arch + '"><span style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left"><span>ยกเลิก/สิ้นสุดแล้ว (' + arch.length + ')</span>' + (sv.count ? '<span class="xs" style="color:var(--accent-t);font-weight:600">ประหยัดได้ ≈ ' + money(sv.perYear, 0) + '/ปี จากที่ยกเลิก</span>' : '') + '</span>' + icon(ui.arch ? 'chevU' : 'chevD', 's') + '</button>' +
       (ui.arch ? '<div class="list flat">' + arch.map(x => itemRow(x, true)).join('') + '</div>' : '') : '';
     const tp = L.parseISO(tNow), wd = new Date(Date.UTC(tp.y, tp.m - 1, tp.d)).getUTCDay();
     return '<header class="head home"><div class="t"><span class="sm mute">' + WEEKDAY_FULL[wd] + ' ' + tp.d + ' ' + MONTHS_FULL[tp.m - 1] + ' ' + (tp.y + 543) + '</span><h1>ค่าบริการของฉัน</h1></div><span class="cnt">' + act.length + ' บริการ</span></header>' +
-      noticesHtml() + budgetNotice() + hero + rev + saveSec + upcoming +
+      noticesHtml() + budgetNotice() + trialNotice(act, tNow) + hero + rev + saveSec + upcoming +
       '<section aria-labelledby="allT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="allT">บริการทั้งหมด</h2><button type="button" class="icon-btn" data-act="openSort" aria-label="เรียงลำดับ">' + icon('sort') + '</button></div>' +
       '<div class="chips" role="group" aria-label="กรองตามสถานะ">' + chips + '</div>' +
       (list.length ? groupedList(list) : '<div class="upnone" style="text-align:center">ไม่มีรายการในหมวดนี้</div>') + '</section>' + arc;
@@ -326,19 +333,23 @@
     const hero = '<section class="hero" aria-label="การหักครั้งถัดไป">' + (pills ? '<div class="pills">' + pills + '</div>' : '') +
       '<div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="lab">' + (cancelled ? 'ยกเลิกเมื่อ' : ended ? 'สิ้นสุดเมื่อ' : 'หักครั้งถัดไป') + '</div><div style="font-size:22px;line-height:30px;font-weight:600">' + esc(L.fmtThai(cancelled ? x.cancelledAt : ended ? x.endDate : x.nxt)) + '</div></div>' +
       '<div style="text-align:right"><div class="lab">ทุก ' + UNIT[x.cycle] + '</div><div class="num" style="font-size:26px;line-height:30px">' + money(x.amount) + '</div></div></div></section>';
+    const ip = L.installmentProgress(x, today());
+    const instCard = ip ? '<section class="card" aria-labelledby="inT" style="display:flex;flex-direction:column;gap:8px"><div class="row" style="justify-content:space-between"><h2 id="inT">ผ่อนชำระ</h2><span class="sm" style="font-weight:600">จ่ายแล้ว ' + ip.paid + '/' + ip.total + ' งวด</span></div>' +
+      '<div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(ip.paid / ip.total * 100) + '" aria-valuetext="จ่ายแล้ว ' + ip.paid + ' จาก ' + ip.total + ' งวด"><i style="width:' + (ip.paid / ip.total * 100).toFixed(1) + '%' + (ip.done ? ';background:var(--ok)' : '') + '"></i></div>' +
+      '<p class="xs mute">' + (ip.done ? 'ผ่อนครบแล้ว' : 'เหลืออีก ' + ip.remaining + ' งวด · ' + money(ip.left, 0) + ' · งวดสุดท้าย ' + esc(L.fmtThai(x.endDate))) + '</p></section>' : '';
     const ask = ended ? '<p class="sm mute">รายการนี้ถึงวันสิ้นสุดที่ตั้งไว้แล้ว ไม่มีการหักอีก · ถ้าจะให้หักต่อ ให้กด “แก้ไข” แล้วเปลี่ยนหรือลบวันสิ้นสุด</p>' : cancelled
       ? '<button type="button" class="btn tint block" data-act="reopen">เปิดใช้งานรายการนี้อีกครั้ง</button>'
       : '<section class="card ask" aria-labelledby="askT" style="border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:12px"><div><h2 id="askT">ยังใช้ ' + esc(x.name) + ' อยู่ไหม?</h2><p class="sm mute">' + (x.lastReviewedAt ? 'ทบทวนล่าสุด ' + esc(L.fmtThai(x.lastReviewedAt)) : 'ยังไม่เคยทบทวน') + ' ตอบแล้วแอปจะจำไว้ให้</p></div>' +
         '<div class="grid2"><button type="button" class="opt" data-act="itemKeep"><span style="font-weight:600;font-size:15px">ใช้ต่อ</span><small>บันทึกว่าตรวจแล้ววันนี้</small></button><button type="button" class="opt no" data-act="itemCancelMark"><span style="font-weight:600;font-size:15px">จะยกเลิก</span><small>ทำเครื่องหมายไว้ก่อน</small></button></div>' +
         '<p class="xs mute">“จะยกเลิก” เป็นแค่เครื่องหมายเตือน ยังต้องกดยกเลิกกับบริการเอง เมื่อยกเลิกจริงแล้วให้กด “ยกเลิกบริการแล้ว” ด้านล่าง</p></section>';
     return '<header class="head"><div class="l"><a class="icon-btn" href="#/" aria-label="กลับไปรายการ">' + icon('back') + '</a><h1 style="overflow-wrap:anywhere">' + esc(x.name) + '</h1></div><a class="btn tint" style="min-height:44px" href="#/edit/' + esc(x.id) + '">แก้ไข</a></header>' + hero +
-      '<dl class="stats">' + stat('ต่อปี', money(x.mcost * 12, 0)) + stat('ช่องทางจ่าย', x.channel ? esc(x.channel) : '—') +
+      instCard + '<dl class="stats">' + stat('ต่อปี', money(x.mcost * 12, 0)) + stat('ช่องทางจ่าย', x.channel ? esc(x.channel) : '—') +
       stat('เริ่มใช้', x.startedAt ? esc(shortDate(x.startedAt) + ' ' + (L.parseISO(x.startedAt).y + 543)) : '—') +
       stat('หมวดหมู่', '<span class="row" style="gap:8px">' + catTile(x.category, true) + '<span' + (x.category ? '' : ' class="mute" style="font-weight:400"') + '>' + esc(catName(x.category)) + '</span></span>') + '</dl>' +
       (x.note ? '<section class="card" aria-labelledby="ntT"><h2 id="ntT" class="xs mute" style="font-size:12px;line-height:16px">บันทึก</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(x.note) + '</p></section>' : '') +
       (url ? '<a class="btn tint block" style="justify-content:space-between;min-height:48px;border-radius:16px" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"><span>เปิดหน้ายกเลิก · ' + esc(hostOf(url)) + '</span>' + icon('ext', 's') + '</a>'
         : x.cancelUrl ? '<div class="card sm" style="overflow-wrap:anywhere"><span class="xs mute">ลิงก์ยกเลิก (ไม่ใช่ลิงก์เว็บ จึงไม่ทำเป็นปุ่ม)</span><br>' + esc(x.cancelUrl) + '</div>' : '') +
-      paidSoFar(x) + saveDetail(x) + ask + (cancelled || ended ? '' : '<button type="button" class="btn bad block" data-act="itemDone">ยกเลิกบริการแล้ว (ย้ายออกจากยอดรวม)</button>') +
+      (ip ? '' : paidSoFar(x)) + priceHistoryCard(x) + saveDetail(x) + ask + (cancelled || ended ? '' : '<button type="button" class="btn bad block" data-act="itemDone">ยกเลิกบริการแล้ว (ย้ายออกจากยอดรวม)</button>') +
       '<button type="button" class="btn ghost block" data-act="itemDelete">ลบรายการนี้</button>';
   }
 
@@ -350,7 +361,14 @@
     if (r.notStarted) return '<section class="card" aria-labelledby="psT" style="display:flex;flex-direction:column;gap:4px"><h2 id="psT">จ่ายมาแล้วทั้งหมด</h2><p class="sm mute">ยังไม่ถึงวันเริ่มใช้ (' + esc(sd(x.startedAt)) + ')</p></section>';
     return '<section class="card" aria-labelledby="psT" style="display:flex;flex-direction:column;gap:6px"><div class="row" style="justify-content:space-between;align-items:flex-end;gap:12px"><div style="min-width:0"><h2 id="psT">จ่ายมาแล้วทั้งหมด</h2>' +
       '<p class="xs mute">' + r.count + ' ครั้ง · ' + esc(sd(r.from)) + ' – ' + (cancelled ? esc(sd(r.to)) : 'วันนี้') + '</p></div><span class="num" style="font-size:26px;line-height:30px;font-weight:700;white-space:nowrap">' + money(r.total, 0) + '</span></div>' +
-      '<p class="xs mute">ประมาณจากราคาปัจจุบัน ' + money(x.amount, 0) + ' ต่อครั้ง ถ้าเคยเปลี่ยนราคาหรือแพ็กเกจ ยอดจริงอาจต่างไป</p></section>';
+      '<p class="xs mute">' + ((x.priceHistory || []).length ? 'คิดตามราคาที่บันทึกไว้ในแต่ละช่วง ถ้าเปลี่ยนแพ็กเกจโดยไม่ได้บันทึก ยอดจริงอาจต่างไป' : 'ประมาณจากราคาปัจจุบัน ' + money(x.amount, 0) + ' ต่อครั้ง ถ้าเคยเปลี่ยนราคาหรือแพ็กเกจ ยอดจริงอาจต่างไป') + '</p></section>';
+  }
+  // ประวัติราคา: แสดงเมื่อเคยบันทึกการขึ้น/ลดราคา (ล่าสุดก่อน สูงสุด 5 แถว) ; ขึ้นราคาเป็นสีเตือน ลดราคาเป็นสีเขียว มีเครื่องหมาย +/− กำกับ ไม่ใช้สีอย่างเดียว
+  function priceHistoryCard(x) {
+    const h = x.priceHistory || []; if (!h.length) return '';
+    const rows = h.slice().reverse().slice(0, 5).map(e => { const df = e.amount - e.was;
+      return '<div class="row" style="justify-content:space-between;gap:12px"><span class="sm mute">' + esc(L.fmtThai(e.date)) + '</span><span class="sm"><span class="num">' + money(e.was, 0) + ' → ' + money(e.amount, 0) + '</span> <b style="color:var(' + (df > 0 ? '--bad-fg' : '--ok-fg') + ')">' + (df > 0 ? '+' : '−') + money(Math.abs(df), 0) + '</b></span></div>'; }).join('');
+    return '<section class="card" aria-labelledby="phT" style="display:flex;flex-direction:column;gap:8px"><h2 id="phT">ประวัติราคา</h2>' + rows + '</section>';
   }
 
   // หน้ารายละเอียด: ความคืบหน้าการเก็บเงิน + ปุ่มติ๊กทีละเดือน (เดือนที่ยังไม่ถึงติ๊กไม่ได้)
@@ -375,8 +393,8 @@
   function newDraft(id) {
     const it = id ? findItem(id) : null;
     if (id && !it) return null;
-    if (!it) return { id: null, name: '', amount: '', cycle: 'month', date: L.anchorForDay(31, today()) || '', dateAuto: true, endDate: '', status: 'keep', trial: false, remind: [1], remindTouched: false, channel: '', cancelUrl: '', startedAt: '', note: '', category: null, saveOn: false, saveMonths: null, error: '' };
-    return { id: it.id, name: it.name, amount: String(it.amount), cycle: it.cycle, date: it.date, dateAuto: false, endDate: it.endDate || '', status: it.status, trial: it.trial, remind: (it.remindDaysBefore || [1]).slice(), remindTouched: !sameArr((it.remindDaysBefore || [1]), defRemind(it.trial, it.cycle)),
+    if (!it) return { id: null, name: '', amount: '', cycle: 'month', date: L.anchorForDay(31, today()) || '', dateAuto: true, endDate: '', endMode: 'none', instTotal: '', instPaid: '0', priceRec: true, priceFrom: today(), status: 'keep', trial: false, remind: [1], remindTouched: false, channel: '', cancelUrl: '', startedAt: '', note: '', category: null, saveOn: false, saveMonths: null, error: '' };
+    return { id: it.id, name: it.name, amount: String(it.amount), cycle: it.cycle, date: it.date, dateAuto: false, endDate: it.endDate || '', endMode: L.installmentProgress(it, today()) ? 'inst' : it.endDate ? 'date' : 'none', instTotal: it.installments ? String(it.installments) : '', instPaid: String((L.installmentProgress(it, today()) || { paid: 0 }).paid), priceRec: true, priceFrom: today(), status: it.status, trial: it.trial, remind: (it.remindDaysBefore || [1]).slice(), remindTouched: !sameArr((it.remindDaysBefore || [1]), defRemind(it.trial, it.cycle)),
       channel: it.channel || '', cancelUrl: it.cancelUrl || '', startedAt: it.startedAt || '', note: it.note || '', category: it.category || null, saveOn: !!it.saveMonths, saveMonths: it.saveMonths || null, error: '' };
   }
   function viewForm(id) {
@@ -404,6 +422,7 @@
       f('name', 'ชื่อบริการ <span style="color:var(--bad)">*</span>', '<input id="f-name" data-f="name" type="text" maxlength="200" autocomplete="off" placeholder="แตะบริการด้านบน หรือพิมพ์ชื่อเอง" value="' + val(d.name) + '">') +
       '<div class="grid2" style="gap:12px">' + f('amount', 'ราคา (บาท) <span style="color:var(--bad)">*</span>', '<input id="f-amount" class="mono" data-f="amount" type="text" inputmode="decimal" placeholder="199" value="' + val(d.amount) + '">') +
       f('cycle', 'รอบการหัก <span style="color:var(--bad)">*</span>', '<select id="f-cycle" data-f="cycle">' + (L.CYCLES_UI.indexOf(d.cycle) < 0 ? L.CYCLES_UI.concat([d.cycle]) : L.CYCLES_UI).map(c => '<option value="' + c + '"' + (d.cycle === c ? ' selected' : '') + '>' + ({ day: 'รายวัน', week: 'รายสัปดาห์', month: 'รายเดือน', quarter: 'ราย 3 เดือน', year: 'รายปี' })[c] + '</option>').join('') + '</select>') + '</div>' +
+      '<div id="priceNote" style="display:contents">' + priceNoteHtml(d) + '</div>' +
       dateField(d) + endField(d) +
 
       catPicker(d) + chanPicker(d) +
@@ -478,11 +497,33 @@
     for (let i = 1; i <= 30; i++) opts += '<option value="' + i + '"' + (cur === i ? ' selected' : '') + '>' + i + '</option>';
     return '<div class="field"><label for="f-day">หักทุกวันที่' + req + '</label><select id="f-day" data-f="day">' + opts + '</select><span class="dayhint" id="dayHint" aria-live="polite">' + esc(dayHintText(d.date)) + '</span></div>';
   }
-  // วันสิ้นสุด (ไม่บังคับ): ไม่ตั้ง = หักไปเรื่อยๆ ไม่มีวันหมดอายุ
+  // สิ้นสุด (ไม่บังคับ): เลือกทีละแบบ — ไม่มีกำหนด (หักไปเรื่อยๆ) / ถึงวันที่ / ผ่อนเป็นงวด ; โชว์เฉพาะช่องของแบบที่เลือก ฟอร์มจึงไม่รก
+  function instHintText(d) {
+    const n = parseInt(d.instTotal, 10), p = parseInt(d.instPaid || '0', 10) || 0;
+    if (!(n >= 1)) return 'ใส่จำนวนงวดทั้งหมด แอปจะนับงวดที่เหลือให้';
+    if (p < 0 || p >= n) return 'จ่ายแล้วต้องน้อยกว่าจำนวนงวดทั้งหมด';
+    const end = L.isValidISODate(d.date) ? L.endDateForRemaining(d.date, d.cycle, today(), n - p) : null;
+    if (!end) return 'ใส่วันหักก่อน แอปจะคำนวณงวดสุดท้ายให้';
+    const amt = Number(String(d.amount).replace(/[,\s฿]/g, ''));
+    return 'เหลือ ' + (n - p) + ' งวด · งวดสุดท้าย ' + L.fmtThai(end) + (amt > 0 ? ' · อีก ' + money(amt * (n - p), 0) : '');
+  }
+  const endHintText = d => d.endDate ? 'หักครั้งสุดท้ายไม่เกินวันที่ ' + L.fmtThai(d.endDate) : 'เลือกวันที่หักครั้งสุดท้าย';
   function endField(d) {
-    const has = !!d.endDate;
-    return '<div class="field"><label for="f-endDate">วันสิ้นสุด <span class="hint">· ไม่บังคับ</span></label><div class="row" style="gap:8px"><input id="f-endDate" data-f="endDate" type="date" style="flex:1;min-width:0" value="' + esc(d.endDate) + '"' + (L.isValidISODate(d.date) ? ' min="' + esc(d.date) + '"' : '') + '>' + (has ? '<button type="button" class="btn tint" style="min-height:44px;flex:none" data-act="endClear">ล้าง</button>' : '') + '</div>' +
-      '<span class="dayhint" id="endHint">' + (has ? 'หักครั้งสุดท้ายไม่เกินวันที่ ' + esc(L.fmtThai(d.endDate)) : 'ไม่ตั้ง = หักไปเรื่อยๆ ไม่มีวันหมดอายุ') + '</span></div>';
+    const seg = '<div class="segp" role="group" aria-label="การสิ้นสุด">' + [['none', 'ไม่มีกำหนด'], ['date', 'ถึงวันที่'], ['inst', 'ผ่อนเป็นงวด']].map(([k, l]) =>
+      '<button type="button" data-act="endMode" data-v="' + k + '" aria-pressed="' + (d.endMode === k) + '">' + l + '</button>').join('') + '</div>';
+    let body;
+    if (d.endMode === 'date') body = '<input id="f-endDate" data-f="endDate" type="date" value="' + esc(d.endDate) + '"' + (L.isValidISODate(d.date) ? ' min="' + esc(d.date) + '"' : '') + ' aria-label="วันสิ้นสุด"><span class="dayhint" id="endHint" aria-live="polite">' + esc(endHintText(d)) + '</span>';
+    else if (d.endMode === 'inst') body = '<div class="grid2" style="gap:12px"><div class="field"><label for="f-instTotal">ผ่อนทั้งหมด (งวด)</label><input id="f-instTotal" class="mono" data-f="instTotal" type="text" inputmode="numeric" maxlength="3" placeholder="12" value="' + esc(d.instTotal) + '"></div>' +
+      '<div class="field"><label for="f-instPaid">จ่ายแล้ว (งวด)</label><input id="f-instPaid" class="mono" data-f="instPaid" type="text" inputmode="numeric" maxlength="3" placeholder="0" value="' + esc(d.instPaid) + '"></div></div><span class="dayhint" id="instHint" aria-live="polite">' + esc(instHintText(d)) + '</span>';
+    else body = '<span class="dayhint" id="endHint">หักไปเรื่อยๆ ไม่มีวันหมดอายุ</span>';
+    return '<div class="field" role="group" aria-labelledby="enl"><span id="enl" class="lbl">สิ้นสุด <span class="hint">· ไม่บังคับ</span></span>' + seg + body + '</div>';
+  }
+  // แก้ราคาตอนแก้ไขรายการ: ถามเฉพาะตอนราคาเปลี่ยนจริง ว่าเป็นการขึ้น/ลดราคา (บันทึกประวัติ) หรือแค่แก้คำผิด
+  function priceNoteHtml(d) {
+    const prev = d.id ? findItem(d.id) : null; if (!prev || String(d.amount).trim() === '') return '';
+    const nv = Number(String(d.amount).replace(/[,\s฿]/g, '')); if (!isFinite(nv) || nv < 0 || nv === prev.amount) return '';
+    return '<div class="switchrow"><div style="display:flex;flex-direction:column"><span id="prl" class="lbl">ราคาเปลี่ยนจริง ' + money(prev.amount, 0) + ' → ' + money(nv, 0) + '</span><span class="xs mute">' + (d.priceRec ? 'บันทึกเป็นประวัติราคา' : 'แก้คำผิดเฉยๆ ไม่บันทึกประวัติ') + '</span></div><button type="button" class="sw" role="switch" aria-checked="' + !!d.priceRec + '" aria-labelledby="prl" data-act="priceRec"><span></span></button></div>' +
+      (d.priceRec ? '<div class="field"><label for="f-priceFrom">ราคาใหม่มีผลตั้งแต่</label><input id="f-priceFrom" data-f="priceFrom" type="date" value="' + esc(d.priceFrom) + '"></div>' : '');
   }
   function saveDraft() {
     const d = ui.draft; if (!d) return;
@@ -490,11 +531,19 @@
     const prev = d.id ? findItem(d.id) : null;
     // แก้ไข = เริ่มจากรายการเดิม แล้วทับเฉพาะช่องที่อยู่ในฟอร์ม (กัน lastReviewedAt / cancelledAt หาย)
     const raw = Object.assign({}, prev || {}, {
-      name: d.name, amount: String(d.amount).replace(/[,\s฿]/g, ''), cycle: d.cycle, date: d.date, status: d.status, trial: d.trial, remindDaysBefore: d.cycle === 'day' ? [] : d.remind.slice(), endDate: d.endDate || null,
+      name: d.name, amount: String(d.amount).replace(/[,\s฿]/g, ''), cycle: d.cycle, date: d.date, status: d.status, trial: d.trial, remindDaysBefore: d.cycle === 'day' ? [] : d.remind.slice(), endDate: null, installments: null,
       channel: d.channel.trim(), cancelUrl: d.cancelUrl.trim(), startedAt: d.startedAt || null, note: d.note.trim(), category: d.category || null,
       saveMonths: d.saveOn && SAVE_MAX_UI[d.cycle] ? (Number(d.saveMonths) || null) : null
     });
     if (!prev) delete raw.id;
+    if (d.endMode === 'date') raw.endDate = d.endDate || null;
+    else if (d.endMode === 'inst') {
+      const n = parseInt(d.instTotal, 10), p = parseInt(d.instPaid || '0', 10);
+      const msg = !(n >= 1 && n <= 600) ? 'ใส่จำนวนงวดทั้งหมด 1–600' : !(p >= 0 && p < n) ? 'จ่ายแล้วต้องน้อยกว่าจำนวนงวดทั้งหมด' : !L.isValidISODate(raw.date) ? 'ใส่วันหักก่อน แอปจะคำนวณงวดสุดท้ายให้' : '';
+      if (msg) { d.error = msg; render(); const er = $('formErr'); if (er) er.scrollIntoView({ block: 'center' }); return; }
+      raw.endDate = L.endDateForRemaining(raw.date, raw.cycle, today(), n - p); raw.installments = n;
+    }
+    if (prev) raw.priceHistory = d.priceRec ? L.withPriceChange(prev, Number(raw.amount), d.priceFrom) : (prev.priceHistory || []);
     if (raw.endDate && L.isValidISODate(raw.date) && L.isValidISODate(raw.endDate) && raw.endDate < raw.date) { d.error = 'วันสิ้นสุดต้องไม่ก่อนวันเริ่มหัก (' + L.fmtThai(raw.date) + ')'; render(); const el = $('f-endDate'); if (el) el.focus(); return; }
     const r = L.validateItem(raw);
     if (!r.item) {
@@ -869,7 +918,8 @@
       clearUndo(); persist(); render();
       toast(on ? 'เก็บเงิน ' + it.name + ' เดือน ' + ymShort(ym) + ' แล้ว' : 'ยกเลิกการติ๊กเดือน ' + ymShort(ym));
     },
-    endClear: () => { ui.draft.endDate = ''; render(); const e = $('f-endDate'); if (e) e.focus(); },
+    endMode: el => { ui.draft.endMode = el.dataset.v; render(); },
+    priceRec: () => { ui.draft.priceRec = !ui.draft.priceRec; const p = $('priceNote'); if (p) p.innerHTML = priceNoteHtml(ui.draft); },
     formTrial: () => { const d = ui.draft; d.trial = !d.trial; if (!d.remindTouched) d.remind = defRemind(d.trial, d.cycle); render(); },
     remindTog: el => {
       const d = ui.draft; if (!d) return; const n = Number(el.dataset.v), i = d.remind.indexOf(n);
@@ -921,7 +971,8 @@
     const t = ev.target; if (!ui.draft || !t.dataset || !t.dataset.f) return;
     ui.draft[t.dataset.f] = t.value;
     if (t.dataset.f === 'day' || t.dataset.f === 'date') ui.draft.dateAuto = false;
-    if (t.dataset.f === 'endDate') { const h = $('endHint'); if (h) h.textContent = t.value ? 'หักครั้งสุดท้ายไม่เกินวันที่ ' + L.fmtThai(t.value) : 'ไม่ตั้ง = หักไปเรื่อยๆ ไม่มีวันหมดอายุ'; if (!!t.value !== !!(document.querySelector('[data-act="endClear"]'))) render(); }
+    if (t.dataset.f === 'endDate') { const h = $('endHint'); if (h) h.textContent = endHintText(ui.draft); }
+    { const ih = $('instHint'); if (ih) ih.textContent = instHintText(ui.draft); if (t.dataset.f === 'amount') { const pn = $('priceNote'); if (pn) pn.innerHTML = priceNoteHtml(ui.draft); } }
     if (t.dataset.f === 'day') { const n = Number(t.value); ui.draft.date = n ? (L.anchorForDay(n, today()) || '') : ''; const h = $('dayHint'); if (h) h.textContent = dayHintText(ui.draft.date); }
     else if (t.dataset.f === 'cycle') { const dr = ui.draft; if (!dr.remindTouched || !dr.remind.length) dr.remind = defRemind(dr.trial, dr.cycle); if (dr.dateAuto) dr.date = dr.cycle === 'month' ? (L.anchorForDay(31, today()) || '') : dr.cycle === 'day' ? today() : ''; render(); const c = $('f-cycle'); if (c) c.focus(); } // รอบเปลี่ยน → ช่องวันหักเปลี่ยนรูป (เลือกวัน ↔ ปฏิทิน)
     if (['amount', 'date', 'saveMonths'].indexOf(t.dataset.f) >= 0) { const h = $('saveHint'); if (h) h.textContent = saveHintText(ui.draft); }

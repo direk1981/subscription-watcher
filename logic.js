@@ -132,7 +132,54 @@
     let end = isValidISODate(item.cancelledAt) && item.cancelledAt < today ? item.cancelledAt : today;
     if (isValidISODate(item.endDate) && item.endDate < end) end = item.endDate; // รายการที่ตั้งวันสิ้นสุด นับถึงวันสิ้นสุดเท่านั้น
     const occ = occurrencesAny(item.date, item.cycle, from, end, item.endDate);
-    return { count: occ.length, total: item.amount * occ.length, from: item.startedAt, to: end, first: occ[0] || null, last: occ.length ? occ[occ.length - 1] : null, notStarted: item.startedAt > today };
+    const total = occ.reduce((s, d) => s + priceAt(item, d), 0); // ใช้ราคาที่มีผล ณ วันหักแต่ละครั้ง (ถ้าบันทึกการขึ้นราคาไว้)
+    return { count: occ.length, total, from: item.startedAt, to: end, first: occ[0] || null, last: occ.length ? occ[occ.length - 1] : null, notStarted: item.startedAt > today };
+  }
+  // ---------- ประวัติราคา / ผ่อนเป็นงวด / ยอดที่ประหยัดได้ / เตือนทดลองฟรี ----------
+  // priceHistory = [{date, was, amount}] เรียงตามวัน: ตั้งแต่ date ราคาเปลี่ยนจาก was เป็น amount ; ก่อนรายการแรก = was ของรายการแรก
+  function priceAt(item, d) {
+    const h = item && Array.isArray(item.priceHistory) ? item.priceHistory : [];
+    if (!h.length) return item.amount;
+    let p = h[0].was;
+    for (const e of h) { if (e.date <= d) p = e.amount; else break; }
+    return p;
+  }
+  // บันทึกการขึ้น/ลดราคา (คืน priceHistory ใหม่) ; ราคาเท่าเดิมหรือวันไม่ถูกต้อง => ไม่เพิ่ม
+  function withPriceChange(prev, newAmount, date) {
+    const h = prev && Array.isArray(prev.priceHistory) ? prev.priceHistory.slice() : [];
+    if (!prev || !(newAmount >= 0) || newAmount === prev.amount || !isValidISODate(date)) return h;
+    h.push({ date, was: prev.amount, amount: newAmount });
+    h.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+    return h.slice(-20);
+  }
+  // วันหักงวดสุดท้าย เมื่อเหลืออีก remaining งวด นับจากวันนี้ (รวมงวดที่หักวันนี้)
+  function endDateForRemaining(anchor, cycle, today, remaining) {
+    if (!Number.isInteger(remaining) || remaining < 1 || remaining > 600) return null;
+    let c = nextCharge(anchor, cycle, today);
+    for (let i = 1; c && i < remaining; i++) c = nextCharge(anchor, cycle, addDays(c, 1));
+    return c;
+  }
+  // ผ่อนชำระ: installments = จำนวนงวดทั้งหมด (ใช้ร่วมกับ endDate = วันหักงวดสุดท้าย) ; จ่ายแล้ว = ทั้งหมด − ที่เหลือ (งวดที่หักวันนี้ยังนับเป็นเหลือ)
+  function installmentProgress(item, today) {
+    if (!item || !Number.isInteger(item.installments) || !isValidISODate(item.endDate) || !isValidISODate(item.date) || !isValidISODate(today)) return null;
+    const remaining = Math.min(item.installments, occurrencesInRange(item.date, item.cycle, today, item.endDate, item.endDate).length);
+    return { total: item.installments, paid: item.installments - remaining, remaining, left: remaining * item.amount, done: remaining === 0 };
+  }
+  // ยอดที่ประหยัดได้ต่อปีจากรายการที่กดยกเลิกแล้ว (ไม่รวมรายการที่แค่หมดวันสิ้นสุดเอง)
+  function savedSummary(items) {
+    let count = 0, perYear = 0;
+    (items || []).forEach(x => { if (x.cancelledAt) { count++; perYear += monthlyCost(x.amount, x.cycle) * 12; } });
+    return { count, perYear };
+  }
+  // รายการทดลองฟรีที่จะเริ่มหักจริงภายใน within วัน (วันหักตั้งต้นของรายการทดลองคือวันเริ่มหักจริง) เรียงตามใกล้สุด
+  function trialAlerts(items, today, within) {
+    const out = [];
+    (items || []).forEach(x => {
+      if (x.cancelledAt || !x.trial || !isValidISODate(x.date) || x.date < today) return;
+      const days = daysBetween(today, x.date);
+      if (days <= within) out.push({ item: x, days });
+    });
+    return out.sort((a, b) => a.days - b.days);
   }
   function monthlyCost(amount, cycle) {
     return cycle === 'day' ? amount * 365 / 12 : cycle === 'week' ? amount * 52 / 12 : cycle === 'month' ? amount : cycle === 'quarter' ? amount / 3 : amount / 12;
@@ -212,6 +259,12 @@
     if (raw.endDate == null || raw.endDate === '') it.endDate = null;
     else if (isValidISODate(raw.endDate)) it.endDate = raw.endDate;
     else bad('endDate', 'ต้องเป็นวันที่จริงหรือ null');
+    // ผ่อนเป็นงวด (ฟิลด์เสริม): ใช้ได้เมื่อมี endDate เท่านั้น ; ค่าผิดรูปถือว่าไม่ได้ตั้ง
+    it.installments = it.endDate && Number.isInteger(raw.installments) && raw.installments >= 1 && raw.installments <= 600 ? raw.installments : null;
+    // ประวัติราคา (ฟิลด์เสริม): แถวผิดรูปถูกทิ้งเงียบๆ ไม่ทำให้ไฟล์นำเข้าไม่ได้
+    it.priceHistory = Array.isArray(raw.priceHistory)
+      ? raw.priceHistory.filter(e => e && isValidISODate(e.date) && typeof e.was === 'number' && isFinite(e.was) && e.was >= 0 && e.was <= 1e9 && typeof e.amount === 'number' && isFinite(e.amount) && e.amount >= 0 && e.amount <= 1e9)
+        .map(e => ({ date: e.date, was: e.was, amount: e.amount })).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0).slice(-20) : [];
     // เก็บเงินล่วงหน้า (ฟิลด์เสริม): saveMonths = เก็บกี่เดือนก่อนเดือนที่จ่าย ใช้ได้เฉพาะรอบ 3 เดือน/ปี ;
     // savedMonths = เดือน 'YYYY-MM' ที่ผู้ใช้ติ๊กว่าเก็บแล้ว ; ค่าผิดรูปถือว่าไม่ได้ตั้ง (ไม่ทำให้ไฟล์นำเข้าไม่ได้ เหมือน category)
     const smax = SAVE_MAX[it.cycle] || 0;
@@ -498,7 +551,7 @@
     SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, CYCLES_UI, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS, CATEGORIES, CATEGORY_KEYS, CATEGORY_NAME, validBudget, sumByCategory,
     isValidISODate, parseISO, toISO, daysInMonth, dayNum, fromDayNum, addDays, addMonths, daysBetween,
     todayBangkok, nextCharge, anchorForDay, savingPlan, ymAdd, occurrencesInRange, occurrencesAny, lifetimeTotal, monthlyCost, daysUntil, fmtThai, newId,
-    isEnded, validateItem, validateRows, buildBackup, parseBackup, mergeItems,
+    isEnded, priceAt, withPriceChange, endDateForRemaining, installmentProgress, savedSummary, trialAlerts, validateItem, validateRows, buildBackup, parseBackup, mergeItems,
     emptyState, loadState, saveState, backupStatus, buildCSV, rruleFor, triggerFor, foldLine, buildICS, defaultReminders, icsSignature
   };
 });

@@ -1,7 +1,7 @@
-﻿'use strict';
+'use strict';
 // Service worker: à¹à¸„à¸Šà¹„à¸Ÿà¸¥à¹Œà¹à¸­à¸›à¸—à¸±à¹‰à¸‡à¸«à¸¡à¸”à¸•à¸­à¸™à¸•à¸´à¸”à¸•à¸±à¹‰à¸‡ (cache-first) à¹€à¸žà¸·à¹ˆà¸­à¹€à¸›à¸´à¸”à¸­à¸­à¸Ÿà¹„à¸¥à¸™à¹Œà¹„à¸”à¹‰
 // à¸—à¸¸à¸à¸„à¸£à¸±à¹‰à¸‡à¸—à¸µà¹ˆà¹à¸à¹‰à¹„à¸Ÿà¸¥à¹Œà¹ƒà¸™à¹à¸­à¸› à¹ƒà¸«à¹‰à¹€à¸›à¸¥à¸µà¹ˆà¸¢à¸™ VERSION à¹€à¸žà¸·à¹ˆà¸­à¹ƒà¸«à¹‰à¹€à¸„à¸£à¸·à¹ˆà¸­à¸‡à¸œà¸¹à¹‰à¹ƒà¸Šà¹‰à¸”à¸¶à¸‡à¸Šà¸¸à¸”à¹ƒà¸«à¸¡à¹ˆ
-const VERSION = 'sw-pwa-v46';
+const VERSION = 'sw-pwa-v47';
 const CACHE = 'subscription-watcher-' + VERSION;
 const FILES = ['./', './index.html', './app.css', './app.js', './theme.js', './logic.js', './manifest.webmanifest',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
