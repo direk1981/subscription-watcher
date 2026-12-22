@@ -170,12 +170,12 @@
   }
   function navHtml(cur) {
     const due = L.backupStatus(state, today()).due;
-    const a = (href, key, label, ic, extra) => '<a href="' + href + '"' + (cur === key ? ' aria-current="page"' : '') + (extra || '') + '>' + icon(ic) + '<span>' + label + '</span>' + (key === 'settings' && due ? '<span class="dot" aria-hidden="true"></span>' : '') + '</a>';
+    const a = (href, key, label, ic, extra) => '<a href="' + href + '" data-act="tab"' + (cur === key ? ' aria-current="page"' : '') + (extra || '') + '>' + icon(ic) + '<span>' + label + '</span>' + (key === 'settings' && due ? '<span class="dot" aria-hidden="true"></span>' : '') + '</a>';
     return a('#/', 'home', 'รายการ', 'list') + a('#/calendar', 'calendar', 'ปฏิทิน', 'cal') +
       '<a class="fab" href="#/add" aria-label="เพิ่มบริการ">' + icon('plus') + '</a>' +
       a('#/report', 'report', 'สรุป', 'pie') + a('#/settings', 'settings', 'ตั้งค่า', 'sliders', due ? ' aria-label="ตั้งค่าและสำรองข้อมูล (ยังไม่ได้สำรองเกิน 30 วัน)"' : '');
   }
-  const headBack = (href, title, sub, right) => '<header class="head"><div class="l"><a class="icon-btn" href="' + href + '" aria-label="กลับ">' + icon('back') + '</a><div class="t"><h1>' + esc(title) + '</h1>' + (sub ? '<p class="sm mute">' + esc(sub) + '</p>' : '') + '</div></div>' + (right || '') + '</header>';
+  const headBack = (href, title, sub, right) => '<header class="head"><div class="l"><a class="icon-btn" href="' + href + '" data-act="back" aria-label="กลับ">' + icon('back') + '</a><div class="t"><h1>' + esc(title) + '</h1>' + (sub ? '<p class="sm mute">' + esc(sub) + '</p>' : '') + '</div></div>' + (right || '') + '</header>';
 
   // ---------- หน้าแรก ----------
   // ทดลองฟรีที่จะเริ่มหักจริงภายใน 7 วัน: การ์ดเดียว (สูงสุด 3 บรรทัด) แตะ "ดู" ไปหน้ารายการที่ใกล้สุด เพื่อกดยกเลิกก่อนโดนหัก
@@ -342,7 +342,7 @@
       : '<section class="card ask" aria-labelledby="askT" style="border-radius:24px;padding:16px;display:flex;flex-direction:column;gap:12px"><div><h2 id="askT">ยังใช้ ' + esc(x.name) + ' อยู่ไหม?</h2><p class="sm mute">' + (x.lastReviewedAt ? 'ทบทวนล่าสุด ' + esc(L.fmtThai(x.lastReviewedAt)) : 'ยังไม่เคยทบทวน') + ' ตอบแล้วแอปจะจำไว้ให้</p></div>' +
         '<div class="grid2"><button type="button" class="opt" data-act="itemKeep"><span style="font-weight:600;font-size:15px">ใช้ต่อ</span><small>บันทึกว่าตรวจแล้ววันนี้</small></button><button type="button" class="opt no" data-act="itemCancelMark"><span style="font-weight:600;font-size:15px">จะยกเลิก</span><small>ทำเครื่องหมายไว้ก่อน</small></button></div>' +
         '<p class="xs mute">“จะยกเลิก” เป็นแค่เครื่องหมายเตือน ยังต้องกดยกเลิกกับบริการเอง เมื่อยกเลิกจริงแล้วให้กด “ยกเลิกบริการแล้ว” ด้านล่าง</p></section>';
-    return '<header class="head"><div class="l"><a class="icon-btn" href="#/" aria-label="กลับไปรายการ">' + icon('back') + '</a><h1 style="overflow-wrap:anywhere">' + esc(x.name) + '</h1></div><a class="btn tint" style="min-height:44px" href="#/edit/' + esc(x.id) + '">แก้ไข</a></header>' + hero +
+    return '<header class="head"><div class="l"><a class="icon-btn" href="#/" data-act="back" aria-label="กลับไปรายการ">' + icon('back') + '</a><h1 style="overflow-wrap:anywhere">' + esc(x.name) + '</h1></div><a class="btn tint" style="min-height:44px" href="#/edit/' + esc(x.id) + '">แก้ไข</a></header>' + hero +
       instCard + '<dl class="stats">' + stat('ต่อปี', money(x.mcost * 12, 0)) + stat('ช่องทางจ่าย', x.channel ? esc(x.channel) : '—') +
       stat('เริ่มใช้', x.startedAt ? esc(shortDate(x.startedAt) + ' ' + (L.parseISO(x.startedAt).y + 543)) : '—') +
       stat('หมวดหมู่', '<span class="row" style="gap:8px">' + catTile(x.category, true) + '<span' + (x.category ? '' : ' class="mute" style="font-weight:400"') + '>' + esc(catName(x.category)) + '</span></span>') + '</dl>' +
@@ -562,7 +562,7 @@
     }
     persist(); ui.draft = null;
     toast((prev ? 'แก้ไข ' : 'เพิ่ม ') + r.item.name + ' แล้ว');
-    location.hash = prev ? '#/item/' + r.item.id : '#/';
+    goBackOr(prev ? '#/item/' + r.item.id : '#/');
   }
 
   // ---------- ทบทวนทีละรายการ ----------
@@ -730,6 +730,19 @@
     return { name: seg === 'item' || seg === 'edit' || seg === 'add' || seg === 'review' || seg === 'calendar' || seg === 'report' || seg === 'settings' || seg === 'install' ? seg : 'home', id };
   }
   let curRoute = parseRoute();
+  // ---------- ประวัติการนำทาง ----------
+  // เป้าหมาย: กด Back ของมือถือ (หรือปัดย้อนกลับ) จากหน้าแรกของแอปแล้วออกกลับห้องแชตไลน์ทันที ไม่ต้องไล่ย้อนทุกแท็บที่เคยแตะ
+  //  - เปลี่ยนแท็บล่าง/หลังนำเข้า/หลังล้างข้อมูล = "แทนที่" หน้าเดิม ไม่ต่อประวัติ
+  //  - ปุ่มกลับ/ยกเลิก/หลังบันทึก = ย้อนประวัติจริงถ้าก่อนหน้าเป็นหน้าในแอป ไม่งั้นแทนที่ด้วยหน้าปลายทาง (ไม่ต่อประวัติซ้ำ)
+  // navDepth = จำนวนหน้าในแอปที่อยู่ก่อนหน้านี้ในประวัติ (เก็บใน history.state จึงรอดตอนรีเฟรช)
+  let navDepth = 0, navReplacing = false;
+  { const st = history.state; if (st && typeof st.d === 'number') navDepth = st.d; else { try { history.replaceState({ d: 0 }, ''); } catch (e) { /* ignore */ } } }
+  const curHash = () => location.hash || '#/';
+  function go(hash, replace) {
+    if (curHash() === hash) { render(); return; }
+    if (replace) { navReplacing = true; location.replace(location.pathname + location.search + hash); } else location.hash = hash;
+  }
+  function goBackOr(hash) { if (navDepth > 0) history.back(); else go(hash, true); }
   function render() {
     const r = curRoute = parseRoute();
     let html, nav = null, bar = '';
@@ -740,7 +753,7 @@
       case 'install': html = viewInstall(); break;
       case 'item': html = viewItem(r.id); break;
       case 'review': html = viewReview(); break;
-      case 'add': case 'edit': html = viewForm(r.name === 'edit' ? r.id : null); bar = '<div class="savebar"><a class="btn" href="' + (r.name === 'edit' ? '#/item/' + esc(r.id) : '#/') + '" data-act="formCancel">ยกเลิก</a><button type="button" class="btn primary" data-act="formSave">บันทึกบริการ</button></div>'; break;
+      case 'add': case 'edit': html = viewForm(r.name === 'edit' ? r.id : null); bar = '<div class="savebar"><a class="btn" href="' + (r.name === 'edit' ? '#/item/' + esc(r.id) : '#/') + '" data-act="formCancel" data-fallback="' + (r.name === 'edit' ? '#/item/' + esc(r.id) : '#/') + '">ยกเลิก</a><button type="button" class="btn primary" data-act="formSave">บันทึกบริการ</button></div>'; break;
       default: html = viewHome(); nav = 'home';
     }
     const view = $('view');
@@ -764,6 +777,10 @@
   // เปลี่ยนธีม (กดเลือกเอง หรือเครื่องสลับโหมดตอนเปิดแอปค้างอยู่) → ใช้ชุดสีหมวดหมู่ให้ตรงแล้ววาดใหม่
   window.addEventListener('themechange', () => { CAT = isDark() ? CAT_DARK : CAT_LIGHT; TINT = isDark() ? TINT_DARK : TINT_LIGHT; if (typeof render === 'function' && document.getElementById('view')) render(); });
   window.addEventListener('hashchange', () => {
+    { const st = history.state; // ย้อน/ไปข้างหน้าในประวัติ = มี state เดิม ; หน้าใหม่ = ยังไม่มี state
+      if (st && typeof st.d === 'number') navDepth = st.d;
+      else { if (!navReplacing) navDepth++; try { history.replaceState({ d: navDepth }, ''); } catch (e) { /* ignore */ } }
+      navReplacing = false; }
     const prev = curRoute, next = parseRoute();
     if (next.name === 'review' && prev.name !== 'review') ui.rq = null;
     if (next.name !== 'add' && next.name !== 'edit') { ui.draft = null; }
@@ -817,7 +834,7 @@
     if (choice === 'replace') { state.items = items; if (fileBudget) state.budget = fileBudget; msg = 'แทนที่ด้วย ' + items.length + ' รายการจากไฟล์แล้ว'; }
     else { const m = L.mergeItems(state.items, items); state.items = m.items; if (!state.budget && fileBudget) state.budget = fileBudget; msg = 'รวมแล้ว: เพิ่ม ' + m.added + ' รายการ, ข้าม ' + m.skipped + ' รายการที่มีอยู่แล้ว'; }
     persist(); notices = notices.filter(n => n.type !== 'import-done'); notices.push({ id: 'imp', type: 'import-done', msg });
-    if (location.hash !== '#/' && location.hash !== '') location.hash = '#/'; else render();
+    if (location.hash !== '#/' && location.hash !== '') go('#/', true); else render();
   }
   window.__swImportText = handleImportText; // ใช้ทดสอบ
   $('file').onchange = e => {
@@ -874,7 +891,7 @@
       state = L.loadState({ getItem: () => null, setItem: () => { } }, today()).state; // เริ่มใหม่จากค่าว่างโดยไม่เขียนอะไรลงเครื่อง
       wipeSnapshot = Object.keys(snap).length ? snap : null; ui.draft = null; ui.filter = 'all';
       notices = notices.filter(n => n.type !== 'wipe-done'); notices.push({ id: 'wipe', type: 'wipe-done' });
-      toast('ล้างข้อมูลทั้งหมดแล้ว'); location.hash = '#/';
+      toast('ล้างข้อมูลทั้งหมดแล้ว'); go('#/', true);
       render();
     },
     undoWipe: () => {
@@ -928,13 +945,15 @@
     },
     formMore: () => { ui.more = !ui.more; render(); },
     formSave: saveDraft,
-    formCancel: () => { ui.draft = null; },
+    formCancel: el => { ui.draft = null; goBackOr(el.getAttribute('href')); },
+    back: el => goBackOr(el.getAttribute('href')),
+    tab: el => go(el.getAttribute('href'), true), // เปลี่ยนแท็บ = แทนที่หน้าเดิม ไม่ต่อประวัติ
     // ตอบแล้วออกจากหน้ารายละเอียดทันที กลับไปหน้าที่เปิดมา (รายการ/ปฏิทิน/สรุป ไม่ทราบ = รายการ)
-    itemKeep: () => { const id = curRoute.id; if (review('keep', id)) { toast('บันทึกแล้วว่ายังใช้อยู่'); location.hash = ui.itemFrom || '#/'; } },
-    itemCancelMark: () => { const id = curRoute.id; if (review('cancel', id)) { toast('ทำเครื่องหมายว่าจะยกเลิกแล้ว'); location.hash = ui.itemFrom || '#/'; } },
-    itemDone: () => { const it = findItem(curRoute.id); if (!it) return; confirmDialog({ title: 'ยกเลิก ' + it.name + ' แล้วใช่ไหม?', body: 'จะย้ายออกจากยอดรวม ปฏิทิน และรายการทบทวน เก็บไว้ในหมวด “ยกเลิกแล้ว” และเปิดกลับมาได้ภายหลัง', ok: 'ใช่ ยกเลิกแล้ว', fn: () => { if (state.readOnly) return; clearUndo(); it.cancelledAt = today(); persist(); toast('ย้ายไปหมวดยกเลิกแล้ว'); location.hash = '#/'; } }); },
+    itemKeep: () => { const id = curRoute.id; if (review('keep', id)) { toast('บันทึกแล้วว่ายังใช้อยู่'); goBackOr(ui.itemFrom || '#/'); } },
+    itemCancelMark: () => { const id = curRoute.id; if (review('cancel', id)) { toast('ทำเครื่องหมายว่าจะยกเลิกแล้ว'); goBackOr(ui.itemFrom || '#/'); } },
+    itemDone: () => { const it = findItem(curRoute.id); if (!it) return; confirmDialog({ title: 'ยกเลิก ' + it.name + ' แล้วใช่ไหม?', body: 'จะย้ายออกจากยอดรวม ปฏิทิน และรายการทบทวน เก็บไว้ในหมวด “ยกเลิกแล้ว” และเปิดกลับมาได้ภายหลัง', ok: 'ใช่ ยกเลิกแล้ว', fn: () => { if (state.readOnly) return; clearUndo(); it.cancelledAt = today(); persist(); toast('ย้ายไปหมวดยกเลิกแล้ว'); goBackOr('#/'); } }); },
     reopen: () => { const it = findItem(curRoute.id); if (!it || state.readOnly) return; clearUndo(); it.cancelledAt = null; persist(); toast('เปิดใช้งานอีกครั้งแล้ว'); render(); },
-    itemDelete: () => { const it = findItem(curRoute.id); if (!it) return; confirmDialog({ title: 'ลบ ' + it.name + ' ถาวร?', body: 'ลบแล้วกู้คืนไม่ได้ ถ้าไม่มีไฟล์สำรอง ถ้าแค่ยกเลิกบริการแล้ว ใช้ “ยกเลิกบริการแล้ว” แทนจะเก็บประวัติไว้', ok: 'ลบถาวร', okClass: 'danger', fn: () => { if (state.readOnly) return; clearUndo(); state.items = state.items.filter(i => i.id !== it.id); persist(); toast('ลบ ' + it.name + ' แล้ว'); location.hash = '#/'; } }); },
+    itemDelete: () => { const it = findItem(curRoute.id); if (!it) return; confirmDialog({ title: 'ลบ ' + it.name + ' ถาวร?', body: 'ลบแล้วกู้คืนไม่ได้ ถ้าไม่มีไฟล์สำรอง ถ้าแค่ยกเลิกบริการแล้ว ใช้ “ยกเลิกบริการแล้ว” แทนจะเก็บประวัติไว้', ok: 'ลบถาวร', okClass: 'danger', fn: () => { if (state.readOnly) return; clearUndo(); state.items = state.items.filter(i => i.id !== it.id); persist(); toast('ลบ ' + it.name + ' แล้ว'); goBackOr('#/'); } }); },
     rvKeep: () => rvAnswer('keep'), rvCancel: () => rvAnswer('cancel'), rvSkip: () => { ui.rq.skip++; ui.rq.i++; render(); },
     dismiss: el => { notices = notices.filter(n => n.id !== el.dataset.id); render(); },
     undoImport: () => { if (undoSnapshot) { state.items = undoSnapshot; undoSnapshot = null; state.budget = undoBudget; undoBudget = null; persist(); notices = notices.filter(n => n.type !== 'import-done'); toast('เลิกทำการนำเข้าแล้ว'); render(); } },
@@ -964,7 +983,7 @@
   document.addEventListener('click', ev => {
     const el = ev.target.closest('[data-act]'); if (!el) return;
     const fn = A[el.dataset.act]; if (!fn) return;
-    if (el.tagName === 'A' && el.dataset.act !== 'formCancel') ev.preventDefault();
+    if (el.tagName === 'A') ev.preventDefault();
     fn(el, ev);
   });
   document.addEventListener('input', ev => { // เก็บค่าที่พิมพ์ลง draft โดยไม่ render ใหม่ (เคอร์เซอร์ไม่กระโดด)
