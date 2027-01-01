@@ -430,6 +430,19 @@ body.tour-open { overflow: hidden; }
 /* ---------- ยืนยันการจ่าย ---------- */
 .paylist { display: flex; flex-direction: column; }
 .paylist .srow:nth-of-type(1) { border-top: none; }
+/* สถานะจ่ายรายเดือน/รายรายการ */
+.sumbar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.sumbar .sc .xs { font-size: 12px; }
+.sumbar b { font-size: 15px; }
+.sumbar b.okc { color: var(--ok-fg); }
+.sumbar b.overc { color: var(--warn-fg); }
+.prow { gap: 8px; }
+.prow .plink { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: inherit; text-decoration: none; min-height: 44px; }
+.prow .plink .main { flex: 1; }
+.prow .plink .num { flex: none; }
+.prow .pbtn { padding: 0 12px; }
+.prow .pills { margin-top: 2px; }
+.chips.payf { flex: none; }
 
 
 /* ---------- เวอร์ชันไลน์ (ต่อท้าย app.css โดย build-line.js) ---------- */

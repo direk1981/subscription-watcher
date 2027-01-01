@@ -299,10 +299,16 @@
     }
     let all = []; Object.keys(ev).sort().forEach(d => ev[d].forEach(x => all.push({ d, x })));
     const sumOf = arr => arr.reduce((s, e) => s + e.x.amount, 0);
-    const paid = sumOf(all.filter(e => e.d < t)), upcoming = sumOf(all.filter(e => e.d >= t)), monthSum = paid + upcoming;
-    const shown = sel ? all.filter(e => e.d === sel) : all;
+    all.forEach(e => { e.st = L.payStatus(e.x, e.d, t); });
+    const grp = e => e.st === 'paid' || (e.st === 'na' && e.d <= t) ? 'paid' : e.st === 'due' ? 'due' : e.st === 'unrecorded' ? 'unrec' : 'up';
+    const bySt = k => sumOf(all.filter(e => grp(e) === k));
+    const paid = bySt('paid'), dueS = bySt('due'), upcoming = bySt('up'), unrec = bySt('unrec'), monthSum = paid + dueS + upcoming + unrec;
+    const pf = ui.calPay || 'all';
+    const passPay = e => pf === 'all' || (pf === 'paid' ? grp(e) === 'paid' : grp(e) === 'due' || grp(e) === 'up');
+    const nPaid = all.filter(e => grp(e) === 'paid').length, nUnpaid = all.filter(e => grp(e) === 'due' || grp(e) === 'up').length;
+    const shown = (sel ? all.filter(e => e.d === sel) : all).filter(passPay);
     const heading = sel ? (sel === t ? 'วันนี้ ' : 'วันที่ ') + shortDate(sel) : 'ทั้งเดือน' + MONTHS_FULL[m - 1];
-    const row = e => '<a class="item" href="#/item/' + esc(e.x.id) + '"><div class="row" style="min-width:0"><span class="sh">' + shape(e.x.status) + '</span><div class="main"><span class="name">' + esc(e.x.name) + '</span><span class="when">' + STATUS_SHORT[e.x.status] + (e.x.trial ? ' · ทดลองฟรี' : '') + '</span></div></div><span class="num">' + money(e.x.amount) + '</span></a>';
+    const row = e => '<div class="item prow"><a class="plink" href="#/item/' + esc(e.x.id) + '"><span class="sh">' + shape(e.x.status) + '</span><span class="main"><span class="name">' + esc(e.x.name) + '</span><span class="when">' + STATUS_SHORT[e.x.status] + (e.x.trial ? ' · ทดลองฟรี' : '') + '</span>' + payPill(e.st, e.d, t) + '</span><span class="num">' + money(e.x.amount) + '</span></a>' + payBtn(e.x, e.d, e.st) + '</div>';
     let rowsHtml = '';
     if (sel) rowsHtml = shown.map(row).join('');
     else {
@@ -319,9 +325,11 @@
       '<button type="button" class="mt" data-act="calPicker" aria-label="เลือกเดือน (ตอนนี้ ' + MONTHS_FULL[m - 1] + ' ' + (y + 543) + ')"><span class="mtt">' + MONTHS_FULL[m - 1] + ' ' + (y + 543) + ' ' + icon('chevD', 's') + '</span><span class="xs mute num">01–' + dim + ' ' + MONTHS_SHORT[m - 1] + '</span></button>' +
       '<button type="button" class="icon-btn soft" data-act="calNext" aria-label="เดือนถัดไป">' + icon('right', 's') + '</button></div>' +
       '<div class="dow" aria-hidden="true"><span class="sun">อา.</span><span>จ.</span><span>อ.</span><span>พ.</span><span>พฤ.</span><span>ศ.</span><span class="sat">ส.</span></div><div class="days">' + cells + '</div>' + legend + '</section>' +
-      '<section class="card sumbar" aria-label="สรุปยอดเดือน' + MONTHS_FULL[m - 1] + '">' + sumcol('ผ่านมาแล้ว', paid) + sumcol('ยังจะหัก', upcoming, 'acc') + sumcol('รวมเดือนนี้', monthSum) + '</section>' +
+      '<section class="card sumbar" aria-label="สรุปยอดเดือน' + MONTHS_FULL[m - 1] + '">' + sumcol('จ่ายแล้ว', paid, 'okc') + sumcol('ยังไม่จ่าย', dueS, dueS > 0 ? 'overc' : '') + sumcol('ยังไม่ถึง', upcoming) + sumcol('รวมเดือนนี้', monthSum) + '</section>' +
+      (unrec > 0 ? '<p class="xs mute">มี ' + money(unrec, 0) + ' เป็นรอบก่อนเริ่มบันทึกการจ่าย (ไม่รู้ว่าจ่ายหรือยัง) แตะ “จ่ายแล้ว” ที่รายการนั้นเพื่อย้อนบันทึกได้</p>' : '') +
+      '<div class="chips payf" role="group" aria-label="กรองตามการจ่าย">' + [['all', 'ทั้งหมด', all.length], ['paid', 'จ่ายแล้ว', nPaid], ['unpaid', 'ยังไม่จ่าย', nUnpaid]].map(c => '<button type="button" class="chip" data-act="calPay" data-v="' + c[0] + '" aria-pressed="' + (pf === c[0]) + '">' + c[1] + ' <span class="n">' + c[2] + '</span></button>').join('') + '</div>' +
       '<section aria-label="กำหนดหักเงิน"><div class="row" style="justify-content:space-between"><h2>' + esc(heading) + ' (' + shown.length + ')</h2>' + (sel ? '<button type="button" class="btn ghost acc" data-act="calToggle">ดูทั้งเดือน</button>' : (inThis ? '<button type="button" class="btn ghost acc" data-act="calToggle">ดูเฉพาะวันนี้</button>' : '')) + '</div>' +
-      '<div class="list" style="margin-top:8px">' + (rowsHtml || '<div class="empty sm">ไม่มีรายการหักเงิน' + (sel ? 'ในวันที่เลือก' : 'ในเดือนนี้') + '</div>') + '</div></section>';
+      '<div class="list" style="margin-top:8px">' + (rowsHtml || '<div class="empty sm">' + (pf === 'all' ? 'ไม่มีรายการหักเงิน' : pf === 'paid' ? 'ยังไม่มีรายการที่จ่ายแล้ว' : 'ไม่มีรายการที่ยังไม่จ่าย') + (sel ? 'ในวันที่เลือก' : 'ในเดือนนี้') + '</div>') + '</div></section>';
   }
 
   // ---------- รายละเอียด ----------
@@ -884,12 +892,29 @@
       (rows.length > 6 ? '<p class="xs mute">และอีก ' + (rows.length - 6) + ' รายการ</p>' : '') +
       (rows.length > 1 ? '<button type="button" class="btn tint block" data-act="payAll">จ่ายแล้วทั้งหมด (' + rows.length + ')</button>' : '') + '</section>';
   }
-  // การ์ดในหน้ารายละเอียด: 3 รอบล่าสุด แตะสลับจ่ายแล้ว/ยังไม่ได้ยืนยัน (ไว้แก้กรณีกดผิด)
+  // ป้ายสถานะการจ่ายของรอบ (ใช้ทั้งปฏิทินและหน้ารายละเอียด) — ไม่พึ่งสีอย่างเดียว: มีข้อความกำกับเสมอ
+  function payPill(st, d, t) {
+    if (st === 'paid') return '<span class="pills"><span class="pill keep">จ่ายแล้ว</span></span>';
+    if (st === 'due') { const late = L.daysBetween(d, t); return '<span class="pills"><span class="pill review">ยังไม่จ่าย' + (late > 0 ? ' · เลย ' + late + ' วัน' : ' · ถึงกำหนดวันนี้') + '</span></span>'; }
+    if (st === 'upcoming') return '<span class="pills"><span class="pill">ยังไม่ถึงกำหนด</span></span>';
+    if (st === 'unrecorded') return '<span class="pills"><span class="pill">ก่อนเริ่มบันทึก</span></span>';
+    return '';
+  }
+  function payBtn(it, d, st) {
+    if (st === 'na' || state.readOnly) return '';
+    const on = st === 'paid';
+    return '<button type="button" class="savebtn pbtn" data-act="' + (on ? 'payUntick' : 'payTick') + '" data-id="' + esc(it.id) + '" data-d="' + esc(d) + '" aria-pressed="' + on + '" aria-label="' + esc((on ? 'จ่ายแล้ว แตะเพื่อยกเลิก: ' : 'ติ๊กว่าจ่ายแล้ว: ') + it.name + ' ' + shortDate(d)) + '">' + (on ? icon('check', 's') : '') + 'จ่ายแล้ว</button>';
+  }
+  // การ์ดในหน้ารายละเอียด: ประวัติการจ่ายรายรอบ (6 รอบล่าสุด + รอบถัดไป) แตะสลับจ่ายแล้ว/ยังไม่จ่าย (ไว้แก้กรณีกดผิดหรือย้อนบันทึก)
   function payItemCard(it) {
-    const rounds = L.payOccurrences(it, today()).slice(-3).reverse(); if (!rounds.length) return '';
-    return '<section class="card" aria-labelledby="pyT" style="display:flex;flex-direction:column;gap:4px"><h2 id="pyT">การจ่ายรอบล่าสุด</h2>' + rounds.map(o =>
-      '<div class="row" style="justify-content:space-between;min-height:52px"><span>' + esc(shortDate(o.date)) + ' · ' + money(it.amount) + '</span><button type="button" class="savebtn" data-act="' + (o.paid ? 'payUntick' : 'payTick') + '" data-id="' + esc(it.id) + '" data-d="' + esc(o.date) + '" aria-pressed="' + o.paid + '" aria-label="' + esc((o.paid ? 'จ่ายแล้ว แตะเพื่อยกเลิก ' : 'ติ๊กว่าจ่ายแล้ว ') + shortDate(o.date)) + '">' + (o.paid ? icon('check', 's') + 'จ่ายแล้ว' : 'จ่ายแล้ว') + '</button></div>').join('') +
-      '<p class="xs mute">รอบที่ไม่ได้ติ๊กจะขึ้นเป็น “ถึงกำหนด” ในหน้าแรก</p></section>';
+    const t = today(); if (it.cancelledAt || it.cycle === 'day') return '';
+    const past = L.occurrencesInRange(it.date, it.cycle, L.addDays(t, -730), t, it.endDate).slice(-6).reverse();
+    const nx = L.nextCharge(it.date, it.cycle, L.addDays(t, 1), it.endDate);
+    const rounds = (nx ? [nx] : []).concat(past); if (!rounds.length) return '';
+    const st = d => L.payStatus(it, d, t);
+    return '<section class="card" aria-labelledby="pyT" style="display:flex;flex-direction:column;gap:2px"><h2 id="pyT">ประวัติการจ่าย</h2>' + rounds.map(d =>
+      '<div class="item prow" style="min-height:60px"><div class="main" style="flex:1;min-width:0"><span class="name" style="font-size:15px;line-height:22px">' + esc(shortDate(d) + ' ' + (L.parseISO(d).y + 543)) + ' · ' + money(it.amount) + '</span>' + payPill(st(d), d, t) + '</div>' + payBtn(it, d, st(d)) + '</div>').join('') +
+      '<p class="xs mute">ดูรวมทุกรายการของแต่ละเดือนได้ที่แท็บ “ปฏิทิน”</p></section>';
   }
   function payDialog() {
     const rows = payRows(); if (!rows.length) { closeOverlay(); return; }
@@ -990,6 +1015,7 @@
     setSort: el => { ui.sort = el.dataset.v; closeOverlay(); render(); },
     calPrev: () => calMove(-1), calNext: () => calMove(1),
     calPick: el => { ui.calSel = el.dataset.d; render(); },
+    calPay: el => { ui.calPay = el.dataset.v; if (ui.calPay !== 'all') ui.calSel = null; render(); }, // กรองตามสถานะ = ดูทั้งเดือน
     calToggle: () => { ui.calSel = ui.calSel ? null : today(); render(); },
     calPicker: () => openMonthPicker(Number((ui.calMonth || today().slice(0, 7)).slice(0, 4))),
     pickYear: el => openMonthPicker(ui.pickYear + Number(el.dataset.d)),

@@ -228,20 +228,31 @@
     if (on) s.add(date); else s.delete(date);
     return Object.assign({}, it, { paidDates: Array.from(s).sort().slice(-PAID_MAX) });
   }
+  // สถานะของรอบ date: paid (ติ๊กแล้ว — นับแม้เป็นรอบล่วงหน้า) | upcoming (ยังไม่ถึงวัน) | due (ถึง/เลยกำหนดและยังไม่ติ๊ก)
+  // | unrecorded (ก่อนเริ่มบันทึกการจ่าย ไม่รู้ว่าจ่ายหรือยัง) | na (รายการรายวัน/ยกเลิกแล้ว ไม่มีการยืนยัน)
+  function payStatus(it, date, today) {
+    if (!it || it.cancelledAt || it.cycle === 'day') return 'na';
+    if (Array.isArray(it.paidDates) && it.paidDates.indexOf(date) >= 0) return 'paid';
+    if (date > today) return 'upcoming';
+    if (!it.payFrom || date < payFloor(it, today)) return 'unrecorded';
+    return 'due';
+  }
   // ยอดของช่วง [from,to] แบ่งเป็น 3 ส่วน: จ่ายแล้ว / ถึงกำหนดแต่ยังไม่ยืนยัน / ยังไม่ถึงกำหนด (รวมกัน = sumByCategory.total)
-  // รอบก่อนเริ่มนับ และรายการรายวัน ถือเป็นจ่ายแล้ว
+  // รอบก่อนเริ่มบันทึก และรายการรายวันที่ผ่านมาแล้ว ถือเป็นจ่ายแล้ว (unrecorded = ส่วนที่ไม่ได้บันทึกจริง ซึ่งรวมอยู่ใน paid)
   function payMonth(items, from, to, today) {
-    let paid = 0, due = 0, upcoming = 0;
+    let paid = 0, due = 0, upcoming = 0, unrecorded = 0;
     items.forEach(it => {
       if (it.cancelledAt) return;
-      const got = new Set(it.paidDates || []), tracked = payTracked(it) && !!it.payFrom, fl = tracked ? payFloor(it, today) : null;
       occurrencesInRange(it.date, it.cycle, from, to, it.endDate).forEach(d => {
-        if (d > today) upcoming += it.amount;
-        else if (!tracked || d < fl || got.has(d)) paid += it.amount;
-        else due += it.amount;
+        const st = payStatus(it, d, today);
+        if (st === 'paid') paid += it.amount;
+        else if (st === 'upcoming') upcoming += it.amount;
+        else if (st === 'due') due += it.amount;
+        else if (st === 'unrecorded') { paid += it.amount; unrecorded += it.amount; }
+        else if (d > today) upcoming += it.amount; else paid += it.amount; // na (รายวัน)
       });
     });
-    return { paid, due, upcoming, total: paid + due + upcoming };
+    return { paid, due, upcoming, unrecorded, total: paid + due + upcoming };
   }
   // ประทับ payFrom ให้รายการที่ยังไม่มี (ต้องบันทึกลงเครื่องทันที ไม่งั้นค่าจะรีเซ็ตเป็นวันนี้ทุกครั้งที่เปิดแอป)
   function stampPayFrom(items, today) {
@@ -602,7 +613,7 @@
     SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, CYCLES_UI, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS, CATEGORIES, CATEGORY_KEYS, CATEGORY_NAME, validBudget, sumByCategory,
     isValidISODate, parseISO, toISO, daysInMonth, dayNum, fromDayNum, addDays, addMonths, daysBetween,
     todayBangkok, nextCharge, anchorForDay, savingPlan, ymAdd, occurrencesInRange, occurrencesAny, lifetimeTotal, monthlyCost, daysUntil, fmtThai, newId,
-    payOccurrences, payDue, setPaid, payMonth, stampPayFrom, payTracked, PAY_LOOKBACK,
+    payOccurrences, payDue, setPaid, payMonth, payStatus, stampPayFrom, payTracked, PAY_LOOKBACK,
     isEnded, priceAt, withPriceChange, endDateForRemaining, installmentProgress, savedSummary, trialAlerts, validateItem, validateRows, buildBackup, parseBackup, mergeItems,
     emptyState, loadState, saveState, backupStatus, buildCSV, rruleFor, triggerFor, foldLine, buildICS, defaultReminders, icsSignature
   };
