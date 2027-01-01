@@ -895,7 +895,7 @@
   // ป้ายสถานะการจ่ายของรอบ (ใช้ทั้งปฏิทินและหน้ารายละเอียด) — ไม่พึ่งสีอย่างเดียว: มีข้อความกำกับเสมอ
   function payPill(st, d, t) {
     if (st === 'paid') return '<span class="pills"><span class="pill keep">จ่ายแล้ว</span></span>';
-    if (st === 'due') { const late = L.daysBetween(d, t); return '<span class="pills"><span class="pill review">ยังไม่จ่าย' + (late > 0 ? ' · เลย ' + late + ' วัน' : ' · ถึงกำหนดวันนี้') + '</span></span>'; }
+    if (st === 'due') { const late = L.daysBetween(d, t); return '<span class="pills"><span class="pill review">ยังไม่จ่าย' + (late > 0 ? ' · เลย ' + late + ' วัน' : ' · วันนี้') + '</span></span>'; }
     if (st === 'upcoming') return '<span class="pills"><span class="pill">ยังไม่ถึงกำหนด</span></span>';
     if (st === 'unrecorded') return '<span class="pills"><span class="pill">ก่อนเริ่มบันทึก</span></span>';
     return '';
@@ -903,7 +903,7 @@
   function payBtn(it, d, st) {
     if (st === 'na' || state.readOnly) return '';
     const on = st === 'paid';
-    return '<button type="button" class="savebtn pbtn" data-act="' + (on ? 'payUntick' : 'payTick') + '" data-id="' + esc(it.id) + '" data-d="' + esc(d) + '" aria-pressed="' + on + '" aria-label="' + esc((on ? 'จ่ายแล้ว แตะเพื่อยกเลิก: ' : 'ติ๊กว่าจ่ายแล้ว: ') + it.name + ' ' + shortDate(d)) + '">' + (on ? icon('check', 's') : '') + 'จ่ายแล้ว</button>';
+    return '<button type="button" class="savebtn pbtn' + (on ? '' : ' off') + '" data-act="' + (on ? 'payUntick' : 'payTick') + '" data-id="' + esc(it.id) + '" data-d="' + esc(d) + '" aria-pressed="' + on + '" aria-label="' + esc((on ? 'จ่ายแล้ว แตะเพื่อยกเลิก: ' : 'ติ๊กว่าจ่ายแล้ว: ') + it.name + ' ' + shortDate(d)) + '">' + (on ? icon('check', 's') + 'จ่ายแล้ว' : '<span class="ck" aria-hidden="true"></span>' + (st === 'upcoming' ? 'จ่ายล่วงหน้า' : 'ติ๊กจ่ายแล้ว')) + '</button>';
   }
   // การ์ดในหน้ารายละเอียด: ประวัติการจ่ายรายรอบ (6 รอบล่าสุด + รอบถัดไป) แตะสลับจ่ายแล้ว/ยังไม่จ่าย (ไว้แก้กรณีกดผิดหรือย้อนบันทึก)
   function payItemCard(it) {
