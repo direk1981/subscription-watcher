@@ -892,8 +892,8 @@
   // ป้ายสถานะการจ่ายของรอบ (ใช้ทั้งปฏิทินและหน้ารายละเอียด) — ไม่พึ่งสีอย่างเดียว: มีข้อความกำกับเสมอ
   function payPill(st, d, t) {
     if (st === 'paid') return '<span class="pills"><span class="pill keep">จ่ายแล้ว</span></span>';
-    if (st === 'due') { const late = L.daysBetween(d, t); return '<span class="pills"><span class="pill review">ยังไม่จ่าย' + (late > 0 ? ' · เลย ' + late + ' วัน' : ' · วันนี้') + '</span></span>'; }
-    if (st === 'upcoming') return '<span class="pills"><span class="pill">ยังไม่ถึงกำหนด</span></span>';
+    if (st === 'due') { const late = L.daysBetween(d, t); return '<span class="pills"><span class="pill unpaid">ยังไม่จ่าย' + (late > 0 ? ' · เลย ' + late + ' วัน' : ' · วันนี้') + '</span></span>'; }
+    if (st === 'upcoming') return '<span class="pills"><span class="pill unpaid">ยังไม่ถึงกำหนด</span></span>';
     if (st === 'unrecorded') return '<span class="pills"><span class="pill">ก่อนเริ่มบันทึก</span></span>';
     return '';
   }

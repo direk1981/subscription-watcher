@@ -446,3 +446,7 @@ body.tour-open { overflow: hidden; }
 /* ปุ่มติ๊กจ่าย: ยังไม่ติ๊ก = ปุ่มโปร่ง + วงกลมว่าง (ต่างจากป้ายสถานะ) ; ติ๊กแล้ว = เขียวทึบ + เครื่องหมายถูก */
 .pbtn.off { background: transparent; color: var(--accent-t); box-shadow: inset 0 0 0 1.5px var(--accent-t); }
 .pbtn .ck { width: 16px; height: 16px; border-radius: 50%; box-shadow: inset 0 0 0 2px currentColor; flex: none; }
+/* สถานะการจ่าย: ยังไม่จ่าย = แดงอ่อน, จ่ายแล้ว = เขียวจาง (ข้อความกำกับเสมอ ไม่พึ่งสีอย่างเดียว) */
+.pill.unpaid { background: var(--bad-bg); color: var(--bad-fg); }
+.pbtn.off { color: var(--bad-fg); box-shadow: inset 0 0 0 1.5px var(--bad); }
+.sumbar b.overc { color: var(--bad-fg); }
