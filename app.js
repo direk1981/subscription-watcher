@@ -188,7 +188,8 @@
     const act = activeItems(), arch = archivedItems();
     if (!state.items.length && !state.quarantine.length) return viewWelcome();
     const total = act.reduce((s, x) => s + x.mcost, 0);
-    const soon = act.filter(x => x.days <= 7);
+    const soon7 = act.filter(x => x.days <= 7);
+    const soon = soon7.filter(x => L.payStatus(x, x.nxt, today()) !== 'paid'); // จ่ายแล้ว (รวมจ่ายล่วงหน้า) ไม่ต้องเตือนอีก
     const soonSum = soon.reduce((s, x) => s + x.amount, 0);
     const toRev = act.filter(x => x.status !== 'keep');
     const revCost = toRev.reduce((s, x) => s + x.mcost, 0);
@@ -226,7 +227,7 @@
     const upCard = x => { const m = TINT[catKey(x.category)]; return '<a class="up" href="#/item/' + esc(x.id) + '" style="background:' + m.bg + '" aria-label="' + esc(x.name + ' ' + money(x.amount) + ' หัก' + whenText(x.days)) + '"><span class="bd' + (x.days === 0 ? ' now' : '') + '">' + whenText(x.days) + '</span><span class="ic" style="color:' + m.ink + '">' + icon('c_' + catKey(x.category)) + '</span><span style="display:flex;flex-direction:column"><span class="nm">' + esc(x.name) + '</span><span class="am">' + money(x.amount) + '</span>' + (payMini(x) ? '<span class="pills" style="margin-top:4px">' + payMini(x) + '</span>' : '') + '</span></a>'; };
     const soonSorted = soon.slice().sort((a, b) => a.days - b.days || b.amount - a.amount);
     const upcoming = '<section aria-labelledby="upT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="upT">หักเร็วๆ นี้' + (soon.length ? ' <span class="sm mute" style="font-weight:500">· 7 วัน ' + money(soonSum, 0) + '</span>' : '') + '</h2><a class="lk" href="#/calendar">ดูปฏิทิน</a></div>' +
-      (soon.length ? '<div class="ups">' + soonSorted.map(upCard).join('') + '</div>' : '<div class="upnone">ไม่มีรายการหักใน 7 วันนี้</div>') + '<a class="xs lk" href="#/settings" style="align-self:flex-start">อยากให้เตือนตอนไม่ได้เปิดแอป? ส่งเข้าปฏิทินมือถือ</a></section>';
+      (soon.length ? '<div class="ups">' + soonSorted.map(upCard).join('') + '</div>' : '<div class="upnone">' + (soon7.length ? 'จ่ายครบทุกรายการใน 7 วันนี้แล้ว' : 'ไม่มีรายการหักใน 7 วันนี้') + '</div>') + '<a class="xs lk" href="#/settings" style="align-self:flex-start">อยากให้เตือนตอนไม่ได้เปิดแอป? ส่งเข้าปฏิทินมือถือ</a></section>';
     const sv = L.savedSummary(state.items);
     const arc = arch.length ? '<button type="button" class="disc" data-act="arch" aria-expanded="' + ui.arch + '"><span style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left"><span>ยกเลิก/สิ้นสุดแล้ว (' + arch.length + ')</span>' + (sv.count ? '<span class="xs" style="color:var(--accent-t);font-weight:600">ประหยัดได้ ≈ ' + money(sv.perYear, 0) + '/ปี จากที่ยกเลิก</span>' : '') + '</span>' + icon(ui.arch ? 'chevU' : 'chevD', 's') + '</button>' +
       (ui.arch ? '<div class="list flat">' + arch.map(x => itemRow(x, true)).join('') + '</div>' : '') : '';
