@@ -450,6 +450,11 @@ body.tour-open { overflow: hidden; }
 .pill.unpaid { background: var(--bad-bg); color: var(--bad-fg); }
 .pbtn.off { color: var(--bad-fg); box-shadow: inset 0 0 0 1.5px var(--bad); }
 .sumbar b.overc { color: var(--bad-fg); }
+/* สรุป: สถานะการจ่าย 2 ช่อง */
+.sumbar.sum2 { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 12px 6px; }
+.sumbar.sum2 .sc { gap: 2px; }
+.sumbar.sum2 b { font-size: 20px; line-height: 28px; }
+.sumbar .pills { justify-content: center; }
 
 
 /* ---------- เวอร์ชันไลน์ (ต่อท้าย app.css โดย build-line.js) ---------- */
