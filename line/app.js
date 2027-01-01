@@ -201,15 +201,17 @@
       '<button type="button" class="chip" data-act="filter" data-v="' + k + '" aria-pressed="' + (ui.filter === k) + '">' + l + ' <span class="n">' + cnt[k] + '</span></button>').join('');
     // ยอดที่ต้องจ่ายจริงของเดือนปัจจุบัน (เปลี่ยนเองเมื่อขึ้นเดือนใหม่ เพราะคำนวณจากวันนี้ทุกครั้งที่แสดง)
     const tNow = today(), [cy, cm] = tNow.split('-').map(Number), mFirst = L.toISO(cy, cm, 1), mLast = L.toISO(cy, cm, L.daysInMonth(cy, cm));
-    const MS = L.sumByCategory(state.items, mFirst, mLast), monthAll = MS.total, monthLeft = L.sumByCategory(state.items, tNow, mLast).total, monthPaid = monthAll - monthLeft;
+    const MS = L.sumByCategory(state.items, mFirst, mLast), monthAll = MS.total, PM = L.payMonth(state.items, mFirst, mLast, tNow);
+    // สรุปตามสถานะการยืนยัน: จ่ายแล้ว (ยืนยันแล้ว/ก่อนเริ่มนับ/รายวัน) · ถึงกำหนดแต่ยังไม่ยืนยัน · ยังไม่ถึงกำหนด
+    const payLine = 'จ่ายแล้ว ' + money(PM.paid, 0) + (PM.due > 0 ? ' · <b class="over">ถึงกำหนด ' + money(PM.due, 0) + '</b>' : '') + ' · ยังไม่ถึง ' + money(PM.upcoming, 0);
     const budLine = state.budget ? 'จากงบ ' + money(state.budget, 0) + ' · ' + (monthAll > state.budget ? '<b class="over">▲ เกินงบ ' + money(monthAll - state.budget, 0) + '</b>' : '<b class="ok">เหลือ ' + money(state.budget - monthAll, 0) + '</b>') : '';
     // แท่งสัดส่วนตามหมวดของเดือนนี้ (สีหมวดชุดเดียวกับหน้าสรุป) + คำอธิบายสีเป็นตัวหนังสือ ไม่ใช้สีอย่างเดียว
     const stack = MS.rows.length ? '<div class="stack" role="img" aria-label="' + esc('สัดส่วนตามหมวด: ' + MS.rows.map(r => catName(r.category) + ' ' + money(r.total, 0)).join(', ')) + '">' +
       MS.rows.map(r => '<i style="flex:' + r.total + ';background:' + CAT[catKey(r.category)].c + '"></i>').join('') + '</div>' +
       '<div class="leg" aria-hidden="true">' + MS.rows.map(r => '<span><i style="background:' + CAT[catKey(r.category)].c + '"></i>' + esc(r.category ? CAT_SHORT[r.category] : 'ไม่ระบุหมวด') + ' ' + money(r.total, 0) + '</span>').join('') + '</div>' : '';
     const hero = '<section class="hero" aria-label="สรุปค่าใช้จ่ายเดือนนี้"><div style="display:flex;flex-direction:column;gap:2px"><span class="lab">เดือนนี้ (' + MONTHS_FULL[cm - 1] + ') ต้องจ่าย</span><span class="big">' + money(monthAll, 0) + '</span>' +
-      '<span class="sub">' + (budLine || 'หักแล้ว ' + money(monthPaid, 0) + ' · ยังจะหัก ' + money(monthLeft, 0)) + '</span></div>' + stack +
-      '<div class="foot">' + (budLine ? 'หักแล้ว ' + money(monthPaid, 0) + ' · ยังจะหัก ' + money(monthLeft, 0) + ' · ' : '') + 'เฉลี่ย ' + money(total, 0) + '/เดือน · ' + money(total * 12, 0) + '/ปี</div></section>';
+      '<span class="sub">' + (budLine || payLine) + '</span></div>' + stack +
+      '<div class="foot">' + (budLine ? payLine + ' · ' : '') + 'เฉลี่ย ' + money(total, 0) + '/เดือน · ' + money(total * 12, 0) + '/ปี</div></section>';
     // เงินเก็บเดือนนี้: รายการรอบ 3 เดือน/ปี ที่เปิดเก็บล่วงหน้า และเดือนนี้อยู่ในช่วงเก็บ (แยกจากยอดหักจริง ไม่นับรวมงบ)
     const plans = act.map(x => ({ x, p: L.savingPlan(x, tNow) })).filter(o => o.p && o.p.inWindow).sort((a, b) => a.p.due < b.p.due ? -1 : 1);
     const saveSec = plans.length ? (() => {
@@ -231,7 +233,7 @@
       (ui.arch ? '<div class="list flat">' + arch.map(x => itemRow(x, true)).join('') + '</div>' : '') : '';
     const tp = L.parseISO(tNow), wd = new Date(Date.UTC(tp.y, tp.m - 1, tp.d)).getUTCDay();
     return '<header class="head home"><div class="t"><span class="sm mute">' + WEEKDAY_FULL[wd] + ' ' + tp.d + ' ' + MONTHS_FULL[tp.m - 1] + ' ' + (tp.y + 543) + '</span><h1>ค่าบริการของฉัน</h1></div><span class="cnt">' + act.length + ' บริการ</span></header>' +
-      noticesHtml() + budgetNotice() + trialNotice(act, tNow) + hero + rev + saveSec + upcoming +
+      noticesHtml() + budgetNotice() + trialNotice(act, tNow) + payCard() + hero + rev + saveSec + upcoming +
       '<section aria-labelledby="allT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="allT">บริการทั้งหมด</h2><button type="button" class="icon-btn" data-act="openSort" aria-label="เรียงลำดับ">' + icon('sort') + '</button></div>' +
       '<div class="chips" role="group" aria-label="กรองตามสถานะ">' + chips + '</div>' +
       (list.length ? groupedList(list) : '<div class="upnone" style="text-align:center">ไม่มีรายการในหมวดนี้</div>') + '</section>' + arc;
@@ -344,7 +346,7 @@
         '<div class="grid2"><button type="button" class="opt" data-act="itemKeep"><span style="font-weight:600;font-size:15px">ใช้ต่อ</span><small>บันทึกว่าตรวจแล้ววันนี้</small></button><button type="button" class="opt no" data-act="itemCancelMark"><span style="font-weight:600;font-size:15px">จะยกเลิก</span><small>ทำเครื่องหมายไว้ก่อน</small></button></div>' +
         '<p class="xs mute">“จะยกเลิก” เป็นแค่เครื่องหมายเตือน ยังต้องกดยกเลิกกับบริการเอง เมื่อยกเลิกจริงแล้วให้กด “ยกเลิกบริการแล้ว” ด้านล่าง</p></section>';
     return '<header class="head"><div class="l"><a class="icon-btn" href="#/" data-act="back" aria-label="กลับไปรายการ">' + icon('back') + '</a><h1 style="overflow-wrap:anywhere">' + esc(x.name) + '</h1></div><a class="btn tint" style="min-height:44px" href="#/edit/' + esc(x.id) + '">แก้ไข</a></header>' + hero +
-      instCard + '<dl class="stats">' + stat('ต่อปี', money(x.mcost * 12, 0)) + stat('ช่องทางจ่าย', x.channel ? esc(x.channel) : '—') +
+      instCard + payItemCard(raw) + '<dl class="stats">' + stat('ต่อปี', money(x.mcost * 12, 0)) + stat('ช่องทางจ่าย', x.channel ? esc(x.channel) : '—') +
       stat('เริ่มใช้', x.startedAt ? esc(shortDate(x.startedAt) + ' ' + (L.parseISO(x.startedAt).y + 543)) : '—') +
       stat('หมวดหมู่', '<span class="row" style="gap:8px">' + catTile(x.category, true) + '<span' + (x.category ? '' : ' class="mute" style="font-weight:400"') + '>' + esc(catName(x.category)) + '</span></span>') + '</dl>' +
       (x.note ? '<section class="card" aria-labelledby="ntT"><h2 id="ntT" class="xs mute" style="font-size:12px;line-height:16px">บันทึก</h2><p style="white-space:pre-wrap;overflow-wrap:anywhere">' + esc(x.note) + '</p></section>' : '') +
@@ -537,6 +539,8 @@
       saveMonths: d.saveOn && SAVE_MAX_UI[d.cycle] ? (Number(d.saveMonths) || null) : null
     });
     if (!prev) delete raw.id;
+    // เริ่มนับการยืนยันการจ่ายจากวันนี้: รายการใหม่ หรือแก้วันหัก/รอบ (วันหักในอดีตที่คำนวณใหม่จะไม่ถูกมองว่าค้าง)
+    raw.payFrom = !prev || prev.date !== raw.date || prev.cycle !== raw.cycle ? today() : (prev.payFrom || today());
     if (d.endMode === 'date') raw.endDate = d.endDate || null;
     else if (d.endMode === 'inst') {
       const n = parseInt(d.instTotal, 10), p = parseInt(d.instPaid || '0', 10);
@@ -794,6 +798,7 @@
     if (next.name === 'item' && ['home', 'calendar', 'report'].indexOf(prev.name) >= 0) ui.itemFrom = prev.name === 'home' ? '#/' : '#/' + prev.name;
     closeOverlay(); render(); $('view').scrollTop = 0; $('view').focus({ preventScroll: true });
     if (ui.budgetAlert) showBudgetAlert();
+    maybePayPrompt();
   });
 
   // ---------- แนะนำการใช้งาน (tour) ----------
@@ -839,6 +844,7 @@
     if (!tourEl) return;
     tourEl.remove(); tourEl = null; document.body.classList.remove('tour-open');
     if (tourFocus && tourFocus.focus && document.contains(tourFocus)) { try { tourFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+    maybePayPrompt();
   }
   function tourStep(d) {
     const n = Math.max(0, Math.min(TOUR_SLIDES.length - 1, tourI + d)); if (n === tourI || !tourEl) return;
@@ -858,6 +864,51 @@
   });
   document.addEventListener('touchstart', e => { tourX = tourEl && e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
   document.addEventListener('touchend', e => { if (tourX == null || !tourEl) return; const dx = e.changedTouches[0].clientX - tourX; tourX = null; if (Math.abs(dx) > 50) tourStep(dx < 0 ? 1 : -1); }, { passive: true });
+
+  // ---------- ยืนยันการจ่าย (ถึงกำหนด → เด้งถาม "จ่ายแล้วหรือยัง") ----------
+  // เด้งตอนเปิดแอป (วันละครั้งต่อการเปิด) ไม่ใช่แจ้งเตือนของระบบ: เว็บแอปที่ปิดอยู่เด้งเองไม่ได้ถ้าไม่มีเซิร์ฟเวอร์ ; ตอนปิดแอปให้ใช้ปฏิทินมือถือ (.ics)
+  const PAY_MASCOT = '<img class="paymas" src="icons/icon-192.png" alt="" width="52" height="52">'; // PAY_MASCOT: build-line.js สลับเป็นรูปลุงเตือน
+  const payRows = () => state.readOnly ? [] : L.payDue(state.items, today());
+  const payWhen = r => r.late === 0 ? 'ถึงกำหนดวันนี้' : 'เลยกำหนด ' + r.late + ' วัน (' + shortDate(r.date) + ')';
+  function payRow(r) {
+    const x = r.item;
+    return '<div class="srow">' + catTile(x.category, true) + '<a class="main" href="#/item/' + esc(x.id) + '"><span class="name">' + esc(x.name) + '</span><span class="xs ' + (r.late ? 'miss' : 'mute') + '">' + esc(payWhen(r)) + ' · ' + money(x.amount) + '</span></a>' +
+      '<button type="button" class="savebtn" data-act="payTick" data-id="' + esc(x.id) + '" data-d="' + esc(r.date) + '" aria-label="' + esc('จ่ายแล้ว: ' + x.name + ' ' + money(x.amount)) + '">จ่ายแล้ว</button></div>';
+  }
+  // การ์ดบนหน้าแรก (ซ่อนเมื่อไม่มีรายการค้าง)
+  function payCard() {
+    const rows = payRows(); if (!rows.length) return '';
+    const tot = rows.reduce((s, r) => s + r.item.amount, 0);
+    return '<section class="savecard" aria-labelledby="payT"><div class="sechd"><h2 id="payT">ถึงกำหนดจ่าย ' + rows.length + ' รายการ</h2><span class="sm mute num" style="font-weight:600">' + money(tot, 0) + '</span></div>' +
+      '<p class="xs mute">แตะ “จ่ายแล้ว” เมื่อจ่ายเรียบร้อย แอปจะจำไว้ว่ารอบนี้จ่ายแล้ว</p>' + rows.slice(0, 6).map(payRow).join('') +
+      (rows.length > 6 ? '<p class="xs mute">และอีก ' + (rows.length - 6) + ' รายการ</p>' : '') +
+      (rows.length > 1 ? '<button type="button" class="btn tint block" data-act="payAll">จ่ายแล้วทั้งหมด (' + rows.length + ')</button>' : '') + '</section>';
+  }
+  // การ์ดในหน้ารายละเอียด: 3 รอบล่าสุด แตะสลับจ่ายแล้ว/ยังไม่ได้ยืนยัน (ไว้แก้กรณีกดผิด)
+  function payItemCard(it) {
+    const rounds = L.payOccurrences(it, today()).slice(-3).reverse(); if (!rounds.length) return '';
+    return '<section class="card" aria-labelledby="pyT" style="display:flex;flex-direction:column;gap:4px"><h2 id="pyT">การจ่ายรอบล่าสุด</h2>' + rounds.map(o =>
+      '<div class="row" style="justify-content:space-between;min-height:52px"><span>' + esc(shortDate(o.date)) + ' · ' + money(it.amount) + '</span><button type="button" class="savebtn" data-act="' + (o.paid ? 'payUntick' : 'payTick') + '" data-id="' + esc(it.id) + '" data-d="' + esc(o.date) + '" aria-pressed="' + o.paid + '" aria-label="' + esc((o.paid ? 'จ่ายแล้ว แตะเพื่อยกเลิก ' : 'ติ๊กว่าจ่ายแล้ว ') + shortDate(o.date)) + '">' + (o.paid ? icon('check', 's') + 'จ่ายแล้ว' : 'จ่ายแล้ว') + '</button></div>').join('') +
+      '<p class="xs mute">รอบที่ไม่ได้ติ๊กจะขึ้นเป็น “ถึงกำหนด” ในหน้าแรก</p></section>';
+  }
+  function payDialog() {
+    const rows = payRows(); if (!rows.length) { closeOverlay(); return; }
+    const lf = lastFocus, tot = rows.reduce((s, r) => s + r.item.amount, 0), late = rows.some(r => r.late > 0);
+    openOverlay('<div class="row" style="gap:12px;align-items:center">' + PAY_MASCOT + '<div style="min-width:0"><h2 id="dlgT">' + (late ? 'ถึงกำหนดและเลยกำหนดจ่าย ' : 'วันนี้ถึงกำหนดจ่าย ') + rows.length + ' รายการ</h2><p class="xs mute">รวม ' + money(tot) + ' · แตะ “จ่ายแล้ว” เมื่อจ่ายเรียบร้อย</p></div></div>' +
+      '<div class="paylist">' + rows.slice(0, 6).map(payRow).join('') + '</div>' + (rows.length > 6 ? '<p class="xs mute">และอีก ' + (rows.length - 6) + ' รายการ ดูต่อในหน้าแรก</p>' : '') +
+      (rows.length > 1 ? '<button type="button" class="btn primary block" data-act="payAll">จ่ายแล้วทั้งหมด</button>' : '') + '<button type="button" class="btn ghost block" data-act="close">ไว้ก่อน</button>');
+    lastFocus = lf;
+  }
+  function maybePayPrompt() {
+    if (tourEl || state.readOnly || $('overlay').firstChild || curRoute.name === 'add' || curRoute.name === 'edit') return; // ไม่แทรกตอนกรอกฟอร์ม/มีหน้าต่างอื่นอยู่/กำลังดูหน้าแนะนำ
+    const t = today(); if (ui.payAsked === t || !payRows().length) return;
+    ui.payAsked = t; payDialog();
+  }
+  function payMark(id, date, on) {
+    if (state.readOnly || !findItem(id)) return false;
+    clearUndo(); state.items = state.items.map(i => i.id === id ? L.setPaid(i, date, on) : i); persist(); return true;
+  }
+  function afterPay() { if ($('overlay').querySelector('.paylist')) payDialog(); render(); }
 
   // ---------- ส่งออก / นำเข้า ----------
   function download(name, text, type) {
@@ -900,6 +951,7 @@
     // งบ: แทนที่ = ใช้งบในไฟล์ (ถ้าไฟล์ไม่มีงบ ก็คงงบเดิมไว้) ; รวม = คงงบเดิม ใช้งบในไฟล์เฉพาะเมื่อเครื่องนี้ยังไม่ตั้ง
     if (choice === 'replace') { state.items = items; if (fileBudget) state.budget = fileBudget; msg = 'แทนที่ด้วย ' + items.length + ' รายการจากไฟล์แล้ว'; }
     else { const m = L.mergeItems(state.items, items); state.items = m.items; if (!state.budget && fileBudget) state.budget = fileBudget; msg = 'รวมแล้ว: เพิ่ม ' + m.added + ' รายการ, ข้าม ' + m.skipped + ' รายการที่มีอยู่แล้ว'; }
+    state.items = L.stampPayFrom(state.items, today()).items; // ไฟล์สำรองเก่าไม่มีวันเริ่มนับยืนยันการจ่าย → เริ่มนับจากวันนี้ ไม่ให้ค้างย้อนหลัง
     persist(); notices = notices.filter(n => n.type !== 'import-done'); notices.push({ id: 'imp', type: 'import-done', msg });
     if (location.hash !== '#/' && location.hash !== '') go('#/', true); else render();
   }
@@ -918,6 +970,13 @@
   const A = {
     close: () => closeOverlay(),
     tourOpen: () => openTour(), tourClose: () => closeTour(), tourNext: () => tourStep(1), tourPrev: () => tourStep(-1),
+    payTick: el => { const it = findItem(el.dataset.id); if (payMark(el.dataset.id, el.dataset.d, true)) { toast('จ่ายแล้ว: ' + it.name); afterPay(); } },
+    payUntick: el => { if (payMark(el.dataset.id, el.dataset.d, false)) { toast('ยกเลิกการติ๊กแล้ว'); afterPay(); } },
+    payAll: () => {
+      const rows = payRows(); if (!rows.length) return;
+      clearUndo(); rows.forEach(r => { state.items = state.items.map(i => i.id === r.item.id ? L.setPaid(i, r.date, true) : i); });
+      persist(); toast('บันทึกว่าจ่ายแล้ว ' + rows.length + ' รายการ'); afterPay();
+    },
     scrim: (el, ev) => { if (ev.target === el) closeOverlay(); },
     ok: () => { if (overlayActs.ok) overlayActs.ok(); },
     impMerge: () => overlayActs.impMerge && overlayActs.impMerge(),
@@ -1070,7 +1129,7 @@
   window.addEventListener('appinstalled', () => { deferredPrompt = null; });
 
   // วันเปลี่ยนตอนเปิดแอปค้างไว้ => คำนวณใหม่ (ไม่รีเรนเดอร์หน้าฟอร์ม กันค่าที่กำลังพิมพ์หาย)
-  function refreshIfNewDay() { if (today() !== lastToday && curRoute.name !== 'add' && curRoute.name !== 'edit') render(); }
+  function refreshIfNewDay() { if (today() !== lastToday && curRoute.name !== 'add' && curRoute.name !== 'edit') { render(); maybePayPrompt(); } }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshIfNewDay(); });
   setInterval(refreshIfNewDay, 60000);
 
@@ -1084,5 +1143,5 @@
   if (framed) { document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif">แอปนี้ไม่เปิดในเฟรมของเว็บอื่น เปิดจากลิงก์โดยตรงแทน</p>'; return; }
 
   render();
-  { let seen = true; try { seen = !storage || storage.getItem(TOUR_KEY) === '1'; } catch (e) { seen = true; } if (!seen) openTour(); } // ไม่มี storage = จำไม่ได้ ก็ไม่เปิดเอง (กันเด้งทุกครั้ง)
+  { let seen = true; try { seen = !storage || storage.getItem(TOUR_KEY) === '1'; } catch (e) { seen = true; } if (!seen) openTour(); else maybePayPrompt(); } // ไม่มี storage = จำไม่ได้ ก็ไม่เปิดเอง (กันเด้งทุกครั้ง)
 })();

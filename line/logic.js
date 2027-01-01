@@ -204,6 +204,51 @@
     return { due, n, per, months, saved, cur, inWindow: months.indexOf(cur) >= 0, curSaved: got.has(cur),
       missed: months.filter(m => m < cur && !got.has(m)), savedAmt: Math.min(item.amount, saved.length * per), done: saved.length >= n };
   }
+  // ---------- ยืนยันการจ่าย ----------
+  // paidDates = วันหักของแต่ละรอบที่ผู้ใช้กด "จ่ายแล้ว" ; payFrom = วันที่เริ่มนับการยืนยัน (รายการเดิมจะถูกประทับเป็นวันแรกที่เปิดเวอร์ชันนี้
+  // รอบก่อนหน้านั้นถือว่าเรียบร้อยแล้ว ไม่งั้นผู้ใช้เดิมจะเห็น "เลยกำหนด" ย้อนหลังเป็นกอง) ; รายวัน (day) ไม่ถามยืนยัน เพราะถี่เกินไป
+  const PAY_LOOKBACK = 60, PAID_MAX = 120;
+  const payTracked = it => !!it && !it.cancelledAt && it.cycle !== 'day';
+  function payFloor(it, today) { const lb = addDays(today, -PAY_LOOKBACK); return it.payFrom && it.payFrom > lb ? it.payFrom : lb; }
+  // ทุกรอบหักตั้งแต่จุดเริ่มนับถึงวันนี้ พร้อมสถานะจ่ายแล้ว (เก่า→ใหม่)
+  function payOccurrences(it, today) {
+    if (!payTracked(it) || !it.payFrom) return [];
+    const got = new Set(it.paidDates || []);
+    return occurrencesInRange(it.date, it.cycle, payFloor(it, today), today, it.endDate).map(d => ({ date: d, paid: got.has(d) }));
+  }
+  // รอบที่ถึงกำหนด/เลยกำหนดและยังไม่ได้ยืนยัน (เก่า→ใหม่) ; รวมรายการที่สิ้นสุดแล้ว เพื่อไม่ให้งวดสุดท้ายหาย
+  function payDue(items, today) {
+    const rows = [];
+    items.forEach(it => payOccurrences(it, today).forEach(o => { if (!o.paid) rows.push({ item: it, date: o.date, late: daysBetween(o.date, today) }); }));
+    return rows.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.item.name < b.item.name ? -1 : 1));
+  }
+  // ตั้ง/ยกเลิกสถานะจ่ายแล้วของรอบ date คืนรายการใหม่ (ไม่แก้ของเดิม)
+  function setPaid(it, date, on) {
+    const s = new Set(it.paidDates || []);
+    if (on) s.add(date); else s.delete(date);
+    return Object.assign({}, it, { paidDates: Array.from(s).sort().slice(-PAID_MAX) });
+  }
+  // ยอดของช่วง [from,to] แบ่งเป็น 3 ส่วน: จ่ายแล้ว / ถึงกำหนดแต่ยังไม่ยืนยัน / ยังไม่ถึงกำหนด (รวมกัน = sumByCategory.total)
+  // รอบก่อนเริ่มนับ และรายการรายวัน ถือเป็นจ่ายแล้ว
+  function payMonth(items, from, to, today) {
+    let paid = 0, due = 0, upcoming = 0;
+    items.forEach(it => {
+      if (it.cancelledAt) return;
+      const got = new Set(it.paidDates || []), tracked = payTracked(it) && !!it.payFrom, fl = tracked ? payFloor(it, today) : null;
+      occurrencesInRange(it.date, it.cycle, from, to, it.endDate).forEach(d => {
+        if (d > today) upcoming += it.amount;
+        else if (!tracked || d < fl || got.has(d)) paid += it.amount;
+        else due += it.amount;
+      });
+    });
+    return { paid, due, upcoming, total: paid + due + upcoming };
+  }
+  // ประทับ payFrom ให้รายการที่ยังไม่มี (ต้องบันทึกลงเครื่องทันที ไม่งั้นค่าจะรีเซ็ตเป็นวันนี้ทุกครั้งที่เปิดแอป)
+  function stampPayFrom(items, today) {
+    let changed = false;
+    const out = items.map(it => { if (it.payFrom) return it; changed = true; return Object.assign({}, it, { payFrom: today }); });
+    return { items: out, changed };
+  }
   // แสดงวันที่เป็น พ.ศ. เช่น 9 ธ.ค. 2569
   function fmtThai(s) { const p = parseISO(s); return p.d + ' ' + THAI_MONTHS[p.m - 1] + ' ' + (p.y + 543); }
 
@@ -271,6 +316,10 @@
     it.saveMonths = smax && Number.isInteger(raw.saveMonths) && raw.saveMonths >= 1 ? Math.min(raw.saveMonths, smax) : null;
     it.savedMonths = Array.isArray(raw.savedMonths)
       ? Array.from(new Set(raw.savedMonths.filter(m => typeof m === 'string' && YM_RE.test(m) && +m.slice(5) >= 1 && +m.slice(5) <= 12))).sort().slice(-36) : [];
+
+    // ยืนยันการจ่าย (ฟิลด์เสริม): ค่าผิดรูปถือว่าไม่ได้ตั้ง ไม่ทำให้ไฟล์นำเข้าไม่ได้
+    it.paidDates = Array.isArray(raw.paidDates) ? Array.from(new Set(raw.paidDates.filter(isValidISODate))).sort().slice(-PAID_MAX) : [];
+    it.payFrom = isValidISODate(raw.payFrom) ? raw.payFrom : null;
 
     if (raw.remindDaysBefore == null) it.remindDaysBefore = [1];
     else if (Array.isArray(raw.remindDaysBefore) && raw.remindDaysBefore.length <= 5 &&
@@ -352,7 +401,7 @@
     return { ok: true, items, version, budget };
   }
   // category และการเก็บเงินไม่นับเป็นเนื้อหา: นำเข้าไฟล์เก่า (ยังไม่มีหมวด/ยังไม่ได้ติ๊กเก็บ) เข้ากับข้อมูลปัจจุบัน จะไม่ซ้ำเป็นสองรายการ
-  const contentKey = it => JSON.stringify(Object.assign({}, it, { id: null, category: null, saveMonths: null, savedMonths: null }));
+  const contentKey = it => JSON.stringify(Object.assign({}, it, { id: null, category: null, saveMonths: null, savedMonths: null, paidDates: null, payFrom: null }));
   // รวม: รายการที่เนื้อหาเหมือนเดิมเป๊ะ => ข้าม; id ชนแต่เนื้อหาต่าง => เก็บทั้งคู่ (ออก id ใหม่ให้ของที่นำเข้า)
   function mergeItems(current, incoming) {
     const ids = new Set(current.map(i => i.id));
@@ -409,9 +458,11 @@
     const notices = [];
     let corruptNotice = null;
     const read = key => { try { return storage.getItem(key); } catch (e) { return null; } };
+    let stamped = false;
     const fromRows = (rows, base) => {
-      const { items, bad } = validateRows(rows);
-      const st = Object.assign(emptyState(today), base, { items });
+      const v = validateRows(rows), bad = v.bad, sp = stampPayFrom(v.items, today);
+      if (sp.changed) stamped = true;
+      const st = Object.assign(emptyState(today), base, { items: sp.items });
       if (bad.length) {
         st.quarantine = (st.quarantine || []).concat(bad.map(b => ({ raw: b.raw, errors: b.errors.map(e => e.field + ' ' + e.msg) })));
         notices.push({ type: 'quarantine', count: bad.length });
@@ -435,7 +486,7 @@
           budget: validBudget(obj.budget),
           icsSig: validSig(obj.icsSig)
         });
-        if (notices.length) saveState(storage, st);
+        if (notices.length || stamped) saveState(storage, st); // stamped: ต้องเก็บวันเริ่มนับยืนยันการจ่ายไว้ทันที
         return { state: st, notices };
       }
       const k = stashCorrupt(storage, KEY_V2, rawV2, today);
@@ -551,6 +602,7 @@
     SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, CYCLES_UI, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS, CATEGORIES, CATEGORY_KEYS, CATEGORY_NAME, validBudget, sumByCategory,
     isValidISODate, parseISO, toISO, daysInMonth, dayNum, fromDayNum, addDays, addMonths, daysBetween,
     todayBangkok, nextCharge, anchorForDay, savingPlan, ymAdd, occurrencesInRange, occurrencesAny, lifetimeTotal, monthlyCost, daysUntil, fmtThai, newId,
+    payOccurrences, payDue, setPaid, payMonth, stampPayFrom, payTracked, PAY_LOOKBACK,
     isEnded, priceAt, withPriceChange, endDateForRemaining, installmentProgress, savedSummary, trialAlerts, validateItem, validateRows, buildBackup, parseBackup, mergeItems,
     emptyState, loadState, saveState, backupStatus, buildCSV, rruleFor, triggerFor, foldLine, buildICS, defaultReminders, icsSignature
   };

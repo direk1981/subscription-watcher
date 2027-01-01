@@ -426,3 +426,7 @@ body.tour-open { overflow: hidden; }
 .tr-save { background: #ECFDF5; color: #065F4A; font-weight: 700; font-size: 17px; text-align: center; border-radius: 14px; padding: 12px; }
 @media (max-height: 640px) { .tr-art { height: 200px; transform: scale(.82); } .tr-main { gap: 12px; } }
 @media (prefers-reduced-motion: reduce) { .tour.fwd .tr-main, .tour.bwd .tr-main { animation: none; } .tr-dots i { transition: none; } .tr-next:active { transform: none; } }
+
+/* ---------- ยืนยันการจ่าย ---------- */
+.paylist { display: flex; flex-direction: column; }
+.paylist .srow:nth-of-type(1) { border-top: none; }

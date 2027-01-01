@@ -427,6 +427,10 @@ body.tour-open { overflow: hidden; }
 @media (max-height: 640px) { .tr-art { height: 200px; transform: scale(.82); } .tr-main { gap: 12px; } }
 @media (prefers-reduced-motion: reduce) { .tour.fwd .tr-main, .tour.bwd .tr-main { animation: none; } .tr-dots i { transition: none; } .tr-next:active { transform: none; } }
 
+/* ---------- ยืนยันการจ่าย ---------- */
+.paylist { display: flex; flex-direction: column; }
+.paylist .srow:nth-of-type(1) { border-top: none; }
+
 
 /* ---------- เวอร์ชันไลน์ (ต่อท้าย app.css โดย build-line.js) ---------- */
 .lineta { width: 100%; min-height: 120px; max-height: 38vh; resize: vertical; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--ink); font: 12px/1.45 ui-monospace, Consolas, monospace; }
@@ -435,3 +439,4 @@ body.tour-open { overflow: hidden; }
 /* ---------- ลุงเตือน ---------- */
 .lung { display: block; width: 100%; max-width: 260px; height: auto; margin: 0 auto; }
 .tr-art .tr-lung { height: 100%; width: auto; max-width: 100%; border-radius: 28px; box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+.paymas { width: 52px; height: 52px; border-radius: 14px; flex: none; }
