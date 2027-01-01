@@ -28,7 +28,7 @@
     trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3', down: 'M12 4v12M7 11l5 5 5-5M5 20h14', up: 'M12 20V8M7 13l5-5 5 5M5 4h14',
     chevD: 'M6 9l6 6 6-6', chevU: 'M6 15l6-6 6 6', x: 'M6 6l12 12M18 6L6 18', ext: 'M14 4h6v6M20 4L10 14M18 14v6H4V6h6',
     shield: 'M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6zM8.5 12l2.5 2.5 4.5-5', calx: 'M3 7a2 2 0 012-2h14a2 2 0 012 2v12a2 2 0 01-2 2H5a2 2 0 01-2-2zM3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5L12 18l2.5-2.5',
-    check: 'M5 12.5l4.5 4.5L19 7', pie: 'M12 3a9 9 0 109 9h-9zM15 3.6A9 9 0 0120.4 9H15z',
+    bell: 'M6 16v-5a6 6 0 1112 0v5l1.5 2h-15zM10 20.5a2 2 0 004 0', check: 'M5 12.5l4.5 4.5L19 7', pie: 'M12 3a9 9 0 109 9h-9zM15 3.6A9 9 0 0120.4 9H15z',
     // ไอคอนหมวดหมู่ (เส้นล้วน เหมือนชุดอื่น)
     c_entertainment: 'M4 6h16v12H4zM10 9.5v5l4.5-2.5z', c_music: 'M9 18V6l10-2v12M9 18a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0zM19 16a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z',
     c_cloud: 'M7 18a4 4 0 01-.5-7.97A5.5 5.5 0 0117 9.5 4.25 4.25 0 0117.5 18z', c_work: 'M4 8h16v11H4zM9 8V5h6v3M4 13h16',
@@ -703,6 +703,7 @@
       '<section class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px" aria-labelledby="thT"><div><h2 id="thT">ธีมสี</h2><p class="sm mute">ตามเครื่องจะสลับสว่าง/มืดเองตามการตั้งค่าของมือถือ</p></div>' + themeSeg() + '</section>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px"><div class="row" style="justify-content:space-between;min-height:60px"><div style="display:flex;flex-direction:column"><span style="font-weight:600">งบรายเดือน</span><span class="xs mute">' + (state.budget ? money(state.budget, 0) + ' ต่อเดือน · ดูผลในหน้าสรุป' : 'ยังไม่ตั้ง (ไม่บังคับ)') + '</span></div><button type="button" class="btn tint" style="min-height:44px;padding:0 16px;font-size:13px" data-act="budgetEdit">' + (state.budget ? 'แก้ไข' : 'ตั้งงบ') + '</button></div></section>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px 8px" aria-labelledby="exT"><h2 id="exT" style="padding-top:12px">ส่งออกเป็นไฟล์</h2>' + row('ปฏิทินมือถือ (.ics)', 'ให้ปฏิทินเตือนก่อนวันหักเงิน แม้ไม่ได้เปิดแอป · ตามที่ตั้งเตือนไว้ในแต่ละรายการ', 'ics', 'ส่งออก') + row('ตาราง CSV', 'เปิดใน Excel ภาษาไทยไม่เพี้ยน', 'csv', 'ส่งออก') + '</section>' +
+      '<section class="card" style="border-radius:20px;padding:4px 16px"><div class="row" style="justify-content:space-between;min-height:60px"><div style="display:flex;flex-direction:column"><span style="font-weight:600">แนะนำการใช้งาน</span><span class="xs mute">ดูวิธีใช้แอปใน 5 ขั้นสั้นๆ</span></div><button type="button" class="btn tint" style="min-height:44px;padding:0 16px;font-size:13px" data-act="tourOpen">ดูอีกครั้ง</button></div></section>' +
       '<section class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:6px" aria-labelledby="fbT"><h2 id="fbT">ส่งความคิดเห็น</h2><p class="sm mute">แอปไม่เก็บสถิติ จึงรู้ปัญหาก็ต่อเมื่อคุณบอก</p><p class="sm">' + (FEEDBACK_NOTE ? esc(FEEDBACK_NOTE) : 'บอกคนที่ส่งแอปนี้ให้คุณได้เลย') + '</p><p class="xs mute">เวอร์ชันทดสอบ ' + APP_VERSION + '</p></section>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px;border-color:var(--bad)"><div class="row" style="justify-content:space-between;min-height:60px;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:600">ล้างข้อมูลทั้งหมด</span><span class="xs mute">ลบรายการ งบ และข้อมูลที่เก็บในเครื่องนี้ ย้อนคืนไม่ได้ (ไฟล์สำรองที่ดาวน์โหลดไว้ไม่ถูกลบ)</span></div><button type="button" class="btn bad" style="min-height:44px;padding:0 16px;font-size:13px;flex:none" data-act="wipeAsk">ล้าง</button></div></section>' +
       '<p class="xs mute" style="display:flex;gap:8px;align-items:flex-start;padding:0 8px">' + icon('shield', 's') + '<span>ไม่มีเซิร์ฟเวอร์ ไม่มีบัญชี ไม่เก็บสถิติการใช้งาน · วันที่คำนวณตามเขตเวลา Asia/Bangkok</span></p>';
@@ -795,6 +796,68 @@
     if (ui.budgetAlert) showBudgetAlert();
   });
 
+  // ---------- แนะนำการใช้งาน (tour) ----------
+  // เปิดอัตโนมัติครั้งเดียวตอนเปิดแอปครั้งแรก (จำด้วยคีย์ swtour-v1 ซึ่งไม่ขึ้นต้น subscription-watcher/swline- จึงไม่ถูก "ล้างข้อมูล" ลบ) ; เปิดซ้ำได้จากหน้าตั้งค่า
+  // ภาพประกอบเป็นตัวอย่างสมมติ ไม่ดึงข้อมูลผู้ใช้ และใช้สีคงที่ (การ์ดขาวบนพื้นมืด) ให้อ่านชัดทั้งธีมสว่าง/มืด
+  const TOUR_KEY = 'swtour-v1';
+  const TOUR_SLIDES = [
+    { t: 'รู้ก่อนโดนหักเงิน', d: 'จดไว้แป๊บเดียว แอปจะบอกว่าอะไรกำลังจะหักเงิน และอีกกี่วัน',
+      art: '<div class="tr-row"><div class="tr-up" style="background:#E6F0FD;color:#1A5FB4"><span class="tr-bd now">พรุ่งนี้</span><span class="tr-ic">' + icon('c_entertainment') + '</span><span class="tr-nm">ดูหนังออนไลน์</span><span class="tr-am">฿419</span></div>' +
+        '<div class="tr-up" style="background:#FFEDE3;color:#B4430B"><span class="tr-bd">อีก 5 วัน</span><span class="tr-ic">' + icon('c_music') + '</span><span class="tr-nm">ฟังเพลง</span><span class="tr-am">฿129</span></div></div>' +
+        '<span class="tr-ring" style="right:14px;top:6px">' + icon('bell') + '</span>' },
+    { t: 'จดง่าย แค่ไม่กี่วินาที', d: 'กด + เลือกบริการยอดนิยม ใส่ราคากับวันหัก เสร็จเลย จะผ่อนเป็นงวดหรือตั้งวันสิ้นสุดก็ได้',
+      art: '<div class="tr-card"><div class="tr-chips"><span class="on">ดูหนัง</span><span>ฟังเพลง</span><span>เก็บไฟล์</span></div><div class="tr-field"><small>ราคา</small><b>฿199</b></div><div class="tr-field"><small>วันหักเงิน</small><b>สิ้นเดือน (ทุกเดือน)</b></div></div>' +
+        '<span class="tr-fab">' + icon('plus') + '</span>' },
+    { t: 'ดูเลยว่าเดือนนี้เสียเท่าไร', d: 'รวมยอดให้เสร็จ แยกตามหมวด และเทียบกับงบที่ตั้งไว้',
+      art: '<div class="tr-card tr-hero"><small>เดือนนี้ต้องจ่าย</small><b class="big">฿1,248</b><small class="ok">เหลือ ฿752 จากงบ ฿2,000</small><div class="tr-stack"><i style="flex:5;background:#257de0"></i><i style="flex:3;background:#f47230"></i><i style="flex:2;background:#00b894"></i></div><div class="tr-leg"><span><i style="background:#257de0"></i>บันเทิง</span><span><i style="background:#f47230"></i>เพลง</span><span><i style="background:#00b894"></i>คลาวด์</span></div></div>' },
+    { t: 'เตือนถึงมือถือ', d: 'ส่งเข้าปฏิทินมือถือ แล้วปฏิทินจะเตือนก่อนวันหักเงินให้ แม้ไม่ได้เปิดแอป',
+      art: '<div class="tr-card"><div class="tr-week"><span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span><em>12</em><em>13</em><em class="mk">14</em><em>15</em><em class="hit">16</em><em>17</em><em>18</em></div><div class="tr-alarm">' + icon('bell', 's') + '<span>เตือนล่วงหน้า · หัก ฿419 วันที่ 16</span></div></div>' },
+    { t: 'ยกเลิกก่อนโดนหักอีก', d: 'ติดป้าย “จะยกเลิก” แล้วดูว่าประหยัดได้ปีละเท่าไร ข้อมูลอยู่ในเครื่องคุณ ไม่ต้องสมัครบัญชี',
+      art: '<div class="tr-card"><div class="tr-line"><span>ดูหนังออนไลน์</span><b class="keep">ใช้อยู่</b></div><div class="tr-line"><span>ฟังเพลง</span><b class="cancel">จะยกเลิก</b></div><div class="tr-save">ประหยัดได้ ≈ ฿1,548/ปี</div></div><span class="tr-ring" style="left:10px;bottom:4px">' + icon('shield') + '</span>' }
+  ];
+  let tourEl = null, tourI = 0, tourFocus = null, tourX = null;
+  function tourBody() {
+    const s = TOUR_SLIDES[tourI], last = tourI === TOUR_SLIDES.length - 1;
+    return '<button type="button" class="tr-x" data-act="tourClose" aria-label="ปิดแนะนำการใช้งาน">' + icon('x') + '</button>' +
+      '<div class="tr-main"><div class="tr-art" aria-hidden="true">' + s.art + '</div><div class="tr-tx" aria-live="polite"><h2 id="trT">' + esc(s.t) + '</h2><p>' + esc(s.d) + '</p><span class="sr">ขั้นที่ ' + (tourI + 1) + ' จาก ' + TOUR_SLIDES.length + '</span></div></div>' +
+      '<div class="tr-dots" aria-hidden="true">' + TOUR_SLIDES.map((_, i) => '<i' + (i === tourI ? ' class="on"' : '') + '></i>').join('') + '</div>' +
+      '<div class="tr-btns"><button type="button" class="tr-back" data-act="tourPrev"' + (tourI ? '' : ' hidden') + '>ย้อนกลับ</button><button type="button" class="tr-next" data-act="' + (last ? 'tourClose' : 'tourNext') + '">' + (last ? 'เริ่มใช้งาน' : 'ต่อไป') + '</button></div>';
+  }
+  function tourPaint(focusNext) {
+    tourEl.innerHTML = tourBody();
+    if (focusNext) { const b = tourEl.querySelector('.tr-next'); if (b) b.focus({ preventScroll: true }); }
+  }
+  function openTour() {
+    if (tourEl) return;
+    closeOverlay(); tourFocus = document.activeElement; tourI = 0;
+    tourEl = document.createElement('div'); tourEl.className = 'tour'; tourEl.setAttribute('role', 'dialog'); tourEl.setAttribute('aria-modal', 'true'); tourEl.setAttribute('aria-labelledby', 'trT');
+    document.body.appendChild(tourEl); document.body.classList.add('tour-open'); tourPaint(true);
+    try { if (storage) storage.setItem(TOUR_KEY, '1'); } catch (e) { /* ignore */ }
+  }
+  function closeTour() {
+    if (!tourEl) return;
+    tourEl.remove(); tourEl = null; document.body.classList.remove('tour-open');
+    if (tourFocus && tourFocus.focus && document.contains(tourFocus)) { try { tourFocus.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  }
+  function tourStep(d) {
+    const n = Math.max(0, Math.min(TOUR_SLIDES.length - 1, tourI + d)); if (n === tourI || !tourEl) return;
+    tourI = n; tourEl.classList.remove('fwd', 'bwd'); void tourEl.offsetWidth; tourEl.classList.add(d > 0 ? 'fwd' : 'bwd'); tourPaint(false);
+    const b = tourEl.querySelector('.tr-next'); if (b) b.focus({ preventScroll: true });
+  }
+  document.addEventListener('keydown', e => {
+    if (!tourEl) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeTour(); }
+    else if (e.key === 'ArrowRight') tourStep(1);
+    else if (e.key === 'ArrowLeft') tourStep(-1);
+    else if (e.key === 'Tab') { // ล็อกโฟกัสไว้ในหน้าแนะนำ
+      const f = [].slice.call(tourEl.querySelectorAll('button:not([hidden])')); if (!f.length) return;
+      const i = f.indexOf(document.activeElement);
+      if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && i === f.length - 1) { e.preventDefault(); f[0].focus(); }
+    }
+  });
+  document.addEventListener('touchstart', e => { tourX = tourEl && e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+  document.addEventListener('touchend', e => { if (tourX == null || !tourEl) return; const dx = e.changedTouches[0].clientX - tourX; tourX = null; if (Math.abs(dx) > 50) tourStep(dx < 0 ? 1 : -1); }, { passive: true });
+
   // ---------- ส่งออก / นำเข้า ----------
   function download(name, text, type) {
     const a = document.createElement('a');
@@ -853,6 +916,7 @@
   }
   const A = {
     close: () => closeOverlay(),
+    tourOpen: () => openTour(), tourClose: () => closeTour(), tourNext: () => tourStep(1), tourPrev: () => tourStep(-1),
     scrim: (el, ev) => { if (ev.target === el) closeOverlay(); },
     ok: () => { if (overlayActs.ok) overlayActs.ok(); },
     impMerge: () => overlayActs.impMerge && overlayActs.impMerge(),
@@ -1019,4 +1083,5 @@
   if (framed) { document.body.innerHTML = '<p style="padding:24px;font-family:sans-serif">แอปนี้ไม่เปิดในเฟรมของเว็บอื่น เปิดจากลิงก์โดยตรงแทน</p>'; return; }
 
   render();
+  { let seen = true; try { seen = !storage || storage.getItem(TOUR_KEY) === '1'; } catch (e) { seen = true; } if (!seen) openTour(); } // ไม่มี storage = จำไม่ได้ ก็ไม่เปิดเอง (กันเด้งทุกครั้ง)
 })();
