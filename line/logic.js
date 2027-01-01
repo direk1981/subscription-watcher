@@ -222,6 +222,26 @@
     items.forEach(it => payOccurrences(it, today).forEach(o => { if (!o.paid) rows.push({ item: it, date: o.date, late: daysBetween(o.date, today) }); }));
     return rows.sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.item.name < b.item.name ? -1 : 1));
   }
+  // รอบถัดไปที่ "ใกล้ถึงกำหนด" และยังไม่จ่าย: ภายในช่วงเตือนล่วงหน้าของรายการนั้น (ค่าสูงสุดใน remindDaysBefore ; ไม่ตั้ง = 1 วัน)
+  // late ติดลบ = อีก N วันถึงกำหนด ; รอบที่จ่ายล่วงหน้าแล้วไม่นับ
+  function payNear(items, today) {
+    const rows = [];
+    (items || []).forEach(it => {
+      if (!payTracked(it) || !it.payFrom) return;
+      const rd = Array.isArray(it.remindDaysBefore) ? it.remindDaysBefore : [1];
+      const win = rd.length ? Math.max.apply(null, rd) : 0;
+      const nx = nextCharge(it.date, it.cycle, addDays(today, 1), it.endDate);
+      if (!nx) return;
+      const k = daysBetween(today, nx);
+      if (k > win || (it.paidDates || []).indexOf(nx) >= 0) return;
+      rows.push({ item: it, date: nx, late: -k });
+    });
+    return rows;
+  }
+  // รายการที่ต้องแจ้งตอนเปิดแอป: ถึง/เลยกำหนดและยังไม่จ่าย + ใกล้ถึงกำหนดและยังไม่จ่าย (เรียงตามวัน)
+  function payAlerts(items, today) {
+    return payDue(items, today).concat(payNear(items, today)).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : (a.item.name < b.item.name ? -1 : 1));
+  }
   // ตั้ง/ยกเลิกสถานะจ่ายแล้วของรอบ date คืนรายการใหม่ (ไม่แก้ของเดิม)
   function setPaid(it, date, on) {
     const s = new Set(it.paidDates || []);
@@ -613,7 +633,7 @@
     SCHEMA_VERSION, KEY_V1, KEY_V2, CYCLES, CYCLES_UI, STATUSES, CYCLE_TH, STATUS_TH, BACKUP_WARN_DAYS, CATEGORIES, CATEGORY_KEYS, CATEGORY_NAME, validBudget, sumByCategory,
     isValidISODate, parseISO, toISO, daysInMonth, dayNum, fromDayNum, addDays, addMonths, daysBetween,
     todayBangkok, nextCharge, anchorForDay, savingPlan, ymAdd, occurrencesInRange, occurrencesAny, lifetimeTotal, monthlyCost, daysUntil, fmtThai, newId,
-    payOccurrences, payDue, setPaid, payMonth, payStatus, stampPayFrom, payTracked, PAY_LOOKBACK,
+    payOccurrences, payDue, payNear, payAlerts, setPaid, payMonth, payStatus, stampPayFrom, payTracked, PAY_LOOKBACK,
     isEnded, priceAt, withPriceChange, endDateForRemaining, installmentProgress, savedSummary, trialAlerts, validateItem, validateRows, buildBackup, parseBackup, mergeItems,
     emptyState, loadState, saveState, backupStatus, buildCSV, rruleFor, triggerFor, foldLine, buildICS, defaultReminders, icsSignature
   };

@@ -165,7 +165,7 @@
   function itemRow(x, dim) {
     const whenCls = x.days === 0 ? 'today' : x.days <= 7 ? 'soon' : '';
     return '<a class="item' + (dim ? ' dim' : '') + '" href="#/item/' + esc(x.id) + '"><div class="row" style="min-width:0;gap:12px">' + catTile(x.category) + '<div class="main"><span class="name">' + esc(x.name) + '</span>' +
-      (dim ? '<span class="when">' + (x.cancelledAt ? 'ยกเลิกแล้ว ' + esc(L.fmtThai(x.cancelledAt)) : 'สิ้นสุดแล้ว ' + esc(L.fmtThai(x.endDate))) + '</span>' : '<div class="pills" style="align-items:center"><span class="when ' + whenCls + '">หัก ' + esc(shortDate(x.nxt)) + ' · ' + whenText(x.days) + '</span>' + itemPills(x, true) + '</div>') +
+      (dim ? '<span class="when">' + (x.cancelledAt ? 'ยกเลิกแล้ว ' + esc(L.fmtThai(x.cancelledAt)) : 'สิ้นสุดแล้ว ' + esc(L.fmtThai(x.endDate))) + '</span>' : '<div class="pills" style="align-items:center"><span class="when ' + whenCls + '">หัก ' + esc(shortDate(x.nxt)) + ' · ' + whenText(x.days) + '</span>' + itemPills(x, true) + (x.days <= 7 || L.payStatus(x, x.nxt, today()) === 'paid' ? payMini(x) : '') + '</div>') +
       '</div></div><div class="amt"><span class="num">' + money(x.amount) + '</span><span class="xs mute">/' + UNIT[x.cycle] + '</span></div></a>';
   }
   function navHtml(cur) {
@@ -223,7 +223,7 @@
     })() : '';
     const rev = toRev.length ? '<a class="revlink" href="#/review"><span class="tx"><b>จะยกเลิก ' + toRev.length + ' รายการ</b><span class="xs">≈ ' + money(revCost, 0) + '/เดือน · ทบทวนทีละรายการ</span></span>' + icon('right', 's') + '</a>' : '';
     // หักภายใน 7 วัน: การ์ดเลื่อนแนวนอน สีพื้นตามหมวด
-    const upCard = x => { const m = TINT[catKey(x.category)]; return '<a class="up" href="#/item/' + esc(x.id) + '" style="background:' + m.bg + '" aria-label="' + esc(x.name + ' ' + money(x.amount) + ' หัก' + whenText(x.days)) + '"><span class="bd' + (x.days === 0 ? ' now' : '') + '">' + whenText(x.days) + '</span><span class="ic" style="color:' + m.ink + '">' + icon('c_' + catKey(x.category)) + '</span><span style="display:flex;flex-direction:column"><span class="nm">' + esc(x.name) + '</span><span class="am">' + money(x.amount) + '</span></span></a>'; };
+    const upCard = x => { const m = TINT[catKey(x.category)]; return '<a class="up" href="#/item/' + esc(x.id) + '" style="background:' + m.bg + '" aria-label="' + esc(x.name + ' ' + money(x.amount) + ' หัก' + whenText(x.days)) + '"><span class="bd' + (x.days === 0 ? ' now' : '') + '">' + whenText(x.days) + '</span><span class="ic" style="color:' + m.ink + '">' + icon('c_' + catKey(x.category)) + '</span><span style="display:flex;flex-direction:column"><span class="nm">' + esc(x.name) + '</span><span class="am">' + money(x.amount) + '</span>' + (payMini(x) ? '<span class="pills" style="margin-top:4px">' + payMini(x) + '</span>' : '') + '</span></a>'; };
     const soonSorted = soon.slice().sort((a, b) => a.days - b.days || b.amount - a.amount);
     const upcoming = '<section aria-labelledby="upT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="upT">หักเร็วๆ นี้' + (soon.length ? ' <span class="sm mute" style="font-weight:500">· 7 วัน ' + money(soonSum, 0) + '</span>' : '') + '</h2><a class="lk" href="#/calendar">ดูปฏิทิน</a></div>' +
       (soon.length ? '<div class="ups">' + soonSorted.map(upCard).join('') + '</div>' : '<div class="upnone">ไม่มีรายการหักใน 7 วันนี้</div>') + '<a class="xs lk" href="#/settings" style="align-self:flex-start">อยากให้เตือนตอนไม่ได้เปิดแอป? ส่งเข้าปฏิทินมือถือ</a></section>';
@@ -340,7 +340,7 @@
     const url = safeUrl(x.cancelUrl);
     const stat = (k, v) => '<div class="stat"><dt>' + k + '</dt><dd>' + v + '</dd></div>';
     const pills = (cancelled ? pill('cancel', 'ยกเลิกแล้ว') : ended ? pill('cancel', 'สิ้นสุดแล้ว') : itemPills(x));
-    const hero = '<section class="hero" aria-label="การหักครั้งถัดไป">' + (pills ? '<div class="pills">' + pills + '</div>' : '') +
+    const hero = '<section class="hero" aria-label="การหักครั้งถัดไป">' + (pills || payMini(x) ? '<div class="pills">' + pills + payMini(x) + '</div>' : '') +
       '<div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="lab">' + (cancelled ? 'ยกเลิกเมื่อ' : ended ? 'สิ้นสุดเมื่อ' : 'หักครั้งถัดไป') + '</div><div style="font-size:22px;line-height:30px;font-weight:600">' + esc(L.fmtThai(cancelled ? x.cancelledAt : ended ? x.endDate : x.nxt)) + '</div></div>' +
       '<div style="text-align:right"><div class="lab">ทุก ' + UNIT[x.cycle] + '</div><div class="num" style="font-size:26px;line-height:30px">' + money(x.amount) + '</div></div></div></section>';
     const ip = L.installmentProgress(x, today());
@@ -890,16 +890,19 @@
   // ---------- ยืนยันการจ่าย (ถึงกำหนด → เด้งถาม "จ่ายแล้วหรือยัง") ----------
   // เด้งตอนเปิดแอป (วันละครั้งต่อการเปิด) ไม่ใช่แจ้งเตือนของระบบ: เว็บแอปที่ปิดอยู่เด้งเองไม่ได้ถ้าไม่มีเซิร์ฟเวอร์ ; ตอนปิดแอปให้ใช้ปฏิทินมือถือ (.ics)
   const PAY_MASCOT = '<span class="cat" style="background:var(--tint);color:var(--accent-d)">' + icon('bell') + '</span>'; // PAY_MASCOT: build-line.js สลับเป็นรูปลุงเตือน
-  const payRows = () => state.readOnly ? [] : L.payDue(state.items, today());
+  const payRows = () => state.readOnly ? [] : L.payAlerts(state.items, today());
+  // หัวข้อ: ถ้ามีทั้งถึงกำหนดและใกล้ถึงกำหนดให้บอกทั้งคู่
+  const payHead = rows => { const near = rows.filter(r => r.late < 0).length; return near === 0 ? 'ถึงกำหนดจ่าย' : near === rows.length ? 'ใกล้ถึงกำหนดจ่าย' : 'ถึงกำหนดและใกล้ถึงกำหนดจ่าย'; };
+  const payMini = x => { const st = x.nxt && !x.cancelledAt && !x.ended ? L.payStatus(x, x.nxt, today()) : 'na'; return st === 'paid' ? '<span class="pill keep">จ่ายแล้ว</span>' : st === 'due' || st === 'upcoming' ? '<span class="pill unpaid">ยังไม่จ่าย</span>' : ''; };
   function payRow(r) {
     const x = r.item;
-    return '<div class="srow">' + catTile(x.category, true) + '<a class="main" href="#/item/' + esc(x.id) + '"><span class="name">' + esc(x.name) + '</span><span class="xs mute">' + money(x.amount) + '</span>' + payPill('due', r.date, today()) + '</a>' + payBtn(x, r.date, 'due') + '</div>';
+    return '<div class="srow">' + catTile(x.category, true) + '<a class="main" href="#/item/' + esc(x.id) + '"><span class="name">' + esc(x.name) + '</span><span class="xs mute">' + money(x.amount) + '</span>' + (r.late < 0 ? '<span class="pills"><span class="pill unpaid">ยังไม่จ่าย · ' + (r.late === -1 ? 'พรุ่งนี้' : 'อีก ' + (-r.late) + ' วัน') + '</span></span>' : payPill('due', r.date, today())) + '</a>' + payBtn(x, r.date, r.late < 0 ? 'upcoming' : 'due') + '</div>';
   }
   // การ์ดบนหน้าแรก (ซ่อนเมื่อไม่มีรายการค้าง)
   function payCard() {
     const rows = payRows(); if (!rows.length) return '';
     const tot = rows.reduce((s, r) => s + r.item.amount, 0);
-    return '<section class="savecard" aria-labelledby="payT"><div class="sechd"><h2 id="payT">ถึงกำหนดจ่าย ' + rows.length + ' รายการ</h2><span class="sm mute num" style="font-weight:600">' + money(tot, 0) + '</span></div>' +
+    return '<section class="savecard" aria-labelledby="payT"><div class="sechd"><h2 id="payT">' + payHead(rows) + ' ' + rows.length + ' รายการ</h2><span class="sm mute num" style="font-weight:600">' + money(tot, 0) + '</span></div>' +
       '<p class="xs mute">แตะ “จ่ายเงิน” เมื่อจ่ายเรียบร้อย แอปจะจำไว้ว่ารอบนี้จ่ายแล้ว</p>' + rows.slice(0, 6).map(payRow).join('') +
       (rows.length > 6 ? '<p class="xs mute">และอีก ' + (rows.length - 6) + ' รายการ</p>' : '') +
       (rows.length > 1 ? '<button type="button" class="btn tint block" data-act="payAll">จ่ายเงินทั้งหมด (' + rows.length + ')</button>' : '') + '</section>';
@@ -931,7 +934,7 @@
   function payDialog() {
     const rows = payRows(); if (!rows.length) { closeOverlay(); return; }
     const lf = lastFocus, tot = rows.reduce((s, r) => s + r.item.amount, 0), late = rows.some(r => r.late > 0);
-    openOverlay('<div class="row" style="gap:12px;align-items:center">' + PAY_MASCOT + '<div style="min-width:0"><h2 id="dlgT">' + (late ? 'ถึงกำหนดและเลยกำหนดจ่าย ' : 'วันนี้ถึงกำหนดจ่าย ') + rows.length + ' รายการ</h2><p class="xs mute">รวม ' + money(tot) + ' · แตะ “จ่ายเงิน” เมื่อจ่ายเรียบร้อย</p></div></div>' +
+    openOverlay('<div class="row" style="gap:12px;align-items:center">' + PAY_MASCOT + '<div style="min-width:0"><h2 id="dlgT">' + (late ? 'ถึงกำหนดและเลยกำหนดจ่าย ' : rows.some(r => r.late === 0) ? 'วันนี้ถึงกำหนดจ่าย ' : payHead(rows) + ' ') + rows.length + ' รายการ</h2><p class="xs mute">รวม ' + money(tot) + ' · แตะ “จ่ายเงิน” เมื่อจ่ายเรียบร้อย</p></div></div>' +
       '<div class="paylist">' + rows.slice(0, 6).map(payRow).join('') + '</div>' + (rows.length > 6 ? '<p class="xs mute">และอีก ' + (rows.length - 6) + ' รายการ ดูต่อในหน้าแรก</p>' : '') +
       (rows.length > 1 ? '<button type="button" class="btn primary block" data-act="payAll">จ่ายเงินทั้งหมด</button>' : '') + '<button type="button" class="btn ghost block" data-act="close">ไว้ก่อน</button>');
     lastFocus = lf;
