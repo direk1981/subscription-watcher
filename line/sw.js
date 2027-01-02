@@ -1,10 +1,10 @@
 'use strict';
 // Service worker: à¹à¸„à¸Šà¹„à¸Ÿà¸¥à¹Œà¹à¸­à¸›à¸—à¸±à¹‰à¸‡à¸«à¸¡à¸”à¸•à¸­à¸™à¸•à¸´à¸”à¸•à¸±à¹‰à¸‡ (cache-first) à¹€à¸žà¸·à¹ˆà¸­à¹€à¸›à¸´à¸”à¸­à¸­à¸Ÿà¹„à¸¥à¸™à¹Œà¹„à¸”à¹‰
 // à¸—à¸¸à¸à¸„à¸£à¸±à¹‰à¸‡à¸—à¸µà¹ˆà¹à¸à¹‰à¹„à¸Ÿà¸¥à¹Œà¹ƒà¸™à¹à¸­à¸› à¹ƒà¸«à¹‰à¹€à¸›à¸¥à¸µà¹ˆà¸¢à¸™ VERSION à¹€à¸žà¸·à¹ˆà¸­à¹ƒà¸«à¹‰à¹€à¸„à¸£à¸·à¹ˆà¸­à¸‡à¸œà¸¹à¹‰à¹ƒà¸Šà¹‰à¸”à¸¶à¸‡à¸Šà¸¸à¸”à¹ƒà¸«à¸¡à¹ˆ
-const VERSION = 'sw-line-160164-v60';
+const VERSION = 'sw-line-c0d383-v64';
 const CACHE = 'swline-cache-' + VERSION;
 const FILES = ['./', './index.html', './app.css', './app.js', './theme.js', './logic.js', './line.js', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/lung.svg', './icons/lung-card.svg',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png', './icons/lung-full.webp', './icons/lung-card.webp', './icons/lung-nobg.webp', './icons/lung-logo.webp',
   './fonts/ibm-plex-sans-thai-thai-400-normal.woff2', './fonts/ibm-plex-sans-thai-thai-500-normal.woff2', './fonts/ibm-plex-sans-thai-thai-600-normal.woff2', './fonts/ibm-plex-sans-thai-thai-700-normal.woff2', './fonts/ibm-plex-sans-thai-latin-400-normal.woff2', './fonts/ibm-plex-sans-thai-latin-500-normal.woff2', './fonts/ibm-plex-sans-thai-latin-600-normal.woff2', './fonts/ibm-plex-sans-thai-latin-700-normal.woff2'];
 
 // à¸”à¸¶à¸‡à¹„à¸Ÿà¸¥à¹Œà¹ƒà¸«à¸¡à¹ˆà¸ˆà¸²à¸à¹€à¸‹à¸´à¸£à¹Œà¸Ÿà¹€à¸§à¸­à¸£à¹Œà¸ˆà¸£à¸´à¸‡à¸•à¸­à¸™à¸•à¸´à¸”à¸•à¸±à¹‰à¸‡ (cache: 'reload') à¹„à¸¡à¹ˆà¹ƒà¸Šà¹‰à¹à¸„à¸Š HTTP à¸‚à¸­à¸‡à¹€à¸šà¸£à¸²à¸§à¹Œà¹€à¸‹à¸­à¸£à¹Œ

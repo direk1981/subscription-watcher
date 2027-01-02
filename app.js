@@ -1,5 +1,5 @@
 'use strict';
-// แจ้งเตือนบริการรายเดือน (PWA) — ส่วนติดต่อผู้ใช้
+// ลุงเตือน · แจ้งเตือนบริการรายเดือน (PWA) — ส่วนติดต่อผู้ใช้
 // ตรรกะทั้งหมดอยู่ใน logic.js (SWLogic) ไฟล์นี้ทำแค่แสดงผลและเชื่อมปุ่ม
 // ข้อมูลจากไฟล์นำเข้าไม่น่าเชื่อถือ: ทุกค่าที่ใส่ลง innerHTML ต้องผ่าน esc() เสมอ
 (function () {
@@ -65,6 +65,13 @@
   const catKey = k => (k && CAT[k] && k !== 'none' ? k : 'none');
   const catName = k => L.CATEGORY_NAME[k] || 'ยังไม่ระบุหมวด';
   const catTile = (k, sm) => { const m = TINT[catKey(k)]; return '<span class="cat' + (sm ? ' sm' : '') + '" style="background:' + m.bg + ';color:' + m.ink + '">' + icon('c_' + catKey(k)) + '</span>'; };
+  // โลโก้บริการ (ไอคอนจากชุด Simple Icons ฝังในแอป ไม่ดึงจากเน็ต) : slug -> [สีพื้น, สีโลโก้, path]
+  // โลโก้เป็นเครื่องหมายการค้าของเจ้าของแบรนด์ ใช้เพื่อบอกว่ารายการนี้คือบริการไหนเท่านั้น
+  const LOGO = {"netflix":["E50914","fff","m5.398 0 8.348 23.602c2.346.059 4.856.398 4.856.398L10.113 0H5.398zm8.489 0v9.172l4.715 13.33V0h-4.715zM5.398 1.5V24c1.873-.225 2.81-.312 4.715-.398V14.83L5.398 1.5z"],"youtube":["FF0000","fff","M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"],"spotify":["1ED760","111","M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z"],"icloud":["3693F3","fff","M13.762 4.29a6.51 6.51 0 0 0-5.669 3.332 3.571 3.571 0 0 0-1.558-.36 3.571 3.571 0 0 0-3.516 3A4.918 4.918 0 0 0 0 14.796a4.918 4.918 0 0 0 4.92 4.914 4.93 4.93 0 0 0 .617-.045h14.42c2.305-.272 4.041-2.258 4.043-4.589v-.009a4.594 4.594 0 0 0-3.727-4.508 6.51 6.51 0 0 0-6.511-6.27z"],"claude":["D97757","fff","m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"],"applemusic":["FA243C","fff","M23.994 6.124a9.23 9.23 0 00-.24-2.19c-.317-1.31-1.062-2.31-2.18-3.043a5.022 5.022 0 00-1.877-.726 10.496 10.496 0 00-1.564-.15c-.04-.003-.083-.01-.124-.013H5.986c-.152.01-.303.017-.455.026-.747.043-1.49.123-2.193.4-1.336.53-2.3 1.452-2.865 2.78-.192.448-.292.925-.363 1.408-.056.392-.088.785-.1 1.18 0 .032-.007.062-.01.093v12.223c.01.14.017.283.027.424.05.815.154 1.624.497 2.373.65 1.42 1.738 2.353 3.234 2.801.42.127.856.187 1.293.228.555.053 1.11.06 1.667.06h11.03a12.5 12.5 0 001.57-.1c.822-.106 1.596-.35 2.295-.81a5.046 5.046 0 001.88-2.207c.186-.42.293-.87.37-1.324.113-.675.138-1.358.137-2.04-.002-3.8 0-7.595-.003-11.393zm-6.423 3.99v5.712c0 .417-.058.827-.244 1.206-.29.59-.76.962-1.388 1.14-.35.1-.706.157-1.07.173-.95.045-1.773-.6-1.943-1.536a1.88 1.88 0 011.038-2.022c.323-.16.67-.25 1.018-.324.378-.082.758-.153 1.134-.24.274-.063.457-.23.51-.516a.904.904 0 00.02-.193c0-1.815 0-3.63-.002-5.443a.725.725 0 00-.026-.185c-.04-.15-.15-.243-.304-.234-.16.01-.318.035-.475.066-.76.15-1.52.303-2.28.456l-2.325.47-1.374.278c-.016.003-.032.01-.048.013-.277.077-.377.203-.39.49-.002.042 0 .086 0 .13-.002 2.602 0 5.204-.003 7.805 0 .42-.047.836-.215 1.227-.278.64-.77 1.04-1.434 1.233-.35.1-.71.16-1.075.172-.96.036-1.755-.6-1.92-1.544-.14-.812.23-1.685 1.154-2.075.357-.15.73-.232 1.108-.31.287-.06.575-.116.86-.177.383-.083.583-.323.6-.714v-.15c0-2.96 0-5.922.002-8.882 0-.123.013-.25.042-.37.07-.285.273-.448.546-.518.255-.066.515-.112.774-.165.733-.15 1.466-.296 2.2-.444l2.27-.46c.67-.134 1.34-.27 2.01-.403.22-.043.442-.088.663-.106.31-.025.523.17.554.482.008.073.012.148.012.223.002 1.91.002 3.822 0 5.732z"],"appletv":["1B1B1F","fff","M20.57 17.735h-1.815l-3.34-9.203h1.633l2.02 5.987c.075.231.273.9.586 2.012l.297-.997.33-1.006 2.094-6.004H24zm-5.344-.066a5.76 5.76 0 0 1-1.55.207c-1.23 0-1.84-.693-1.84-2.087V9.646h-1.063V8.532h1.121V7.081l1.476-.602v2.062h1.707v1.113H13.38v5.805c0 .446.074.75.214.932.14.182.396.264.75.264.207 0 .495-.041.883-.115zm-7.29-5.343c.017 1.764 1.55 2.358 1.567 2.366-.017.042-.248.842-.808 1.658-.487.71-.99 1.418-1.79 1.435-.783.016-1.03-.462-1.93-.462-.89 0-1.17.445-1.913.478-.758.025-1.344-.775-1.838-1.484-.998-1.451-1.765-4.098-.734-5.88.51-.89 1.426-1.451 2.416-1.46.75-.016 1.468.512 1.93.512.461 0 1.327-.627 2.234-.536.38.016 1.452.157 2.136 1.154-.058.033-1.278.743-1.27 2.219M6.468 7.988c.404-.495.685-1.18.61-1.864-.585.025-1.294.388-1.723.883-.38.437-.71 1.138-.619 1.806.652.05 1.328-.338 1.732-.825Z"],"max":["5822B4","fff","M3.784 8.716c-.655 0-1.32.29-2.173.946v-.78H0v6.236h1.715V11.24c.749-.592 1.091-.78 1.372-.78.333 0 .551.209.551.729v3.928h1.715V11.23c.748-.582 1.081-.769 1.372-.769.333 0 .55.208.55.728v3.928H8.99v-4.53c0-1.403-.8-1.871-1.57-1.871-.654 0-1.32.27-2.192.936-.28-.697-.894-.936-1.444-.936zm8.689 0c-1.705 0-3.118 1.466-3.118 3.284 0 1.82 1.413 3.285 3.118 3.285.842 0 1.57-.312 2.131-.988v.82h1.632V8.883h-1.632v.822c-.561-.676-1.29-.988-2.131-.988zm4.064.166c.707 1.102 1.507 2.09 2.443 3.077a26.593 26.593 0 0 0-2.443 3.16h2.069a13.603 13.603 0 0 1 1.673-2.183 14.067 14.067 0 0 1 1.632 2.182H24a25.142 25.142 0 0 0-2.432-3.16A23.918 23.918 0 0 0 24 8.883h-2.047a14.65 14.65 0 0 1-1.674 2.11 13.357 13.357 0 0 1-1.674-2.11zm-3.804 1.279c1.018 0 1.84.82 1.84 1.84a1.837 1.837 0 0 1-1.84 1.839c-1.019 0-1.84-.82-1.84-1.84 0-1.018.821-1.84 1.84-1.84zm0 .415c-.78 0-1.414.633-1.414 1.423s.634 1.424 1.413 1.424c.78 0 1.414-.634 1.414-1.424s-.634-1.424-1.414-1.424z"],"dropbox":["0061FF","fff","M6 1.807L0 5.629l6 3.822 6.001-3.822L6 1.807zM18 1.807l-6 3.822 6 3.822 6-3.822-6-3.822zM0 13.274l6 3.822 6.001-3.822L6 9.452l-6 3.822zM18 9.452l-6 3.822 6 3.822 6-3.822-6-3.822zM6 18.371l6.001 3.822 6-3.822-6-3.822L6 18.371z"],"notion":["1B1B1F","fff","M4.459 4.208c.746.606 1.026.56 2.428.466l13.215-.793c.28 0 .047-.28-.046-.326L17.86 1.968c-.42-.326-.981-.7-2.055-.607L3.01 2.295c-.466.046-.56.28-.374.466zm.793 3.08v13.904c0 .747.373 1.027 1.214.98l14.523-.84c.841-.046.935-.56.935-1.167V6.354c0-.606-.233-.933-.748-.887l-15.177.887c-.56.047-.747.327-.747.933zm14.337.745c.093.42 0 .84-.42.888l-.7.14v10.264c-.608.327-1.168.514-1.635.514-.748 0-.935-.234-1.495-.933l-4.577-7.186v6.952L12.21 19s0 .84-1.168.84l-3.222.186c-.093-.186 0-.653.327-.746l.84-.233V9.854L7.822 9.76c-.094-.42.14-1.026.793-1.073l3.456-.233 4.764 7.279v-6.44l-1.215-.139c-.093-.514.28-.887.747-.933zM1.936 1.035l13.31-.98c1.634-.14 2.055-.047 3.082.7l4.249 2.986c.7.513.934.653.934 1.213v16.378c0 1.026-.373 1.634-1.68 1.726l-15.458.934c-.98.047-1.448-.093-1.962-.747l-3.129-4.06c-.56-.747-.793-1.306-.793-1.96V2.667c0-.839.374-1.54 1.447-1.632z"],"github":["181717","fff","M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"],"figma":["F24E1E","fff","M15.852 8.981h-4.588V0h4.588c2.476 0 4.49 2.014 4.49 4.49s-2.014 4.491-4.49 4.491zM12.735 7.51h3.117c1.665 0 3.019-1.355 3.019-3.019s-1.355-3.019-3.019-3.019h-3.117V7.51zm0 1.471H8.148c-2.476 0-4.49-2.014-4.49-4.49S5.672 0 8.148 0h4.588v8.981zm-4.587-7.51c-1.665 0-3.019 1.355-3.019 3.019s1.354 3.02 3.019 3.02h3.117V1.471H8.148zm4.587 15.019H8.148c-2.476 0-4.49-2.014-4.49-4.49s2.014-4.49 4.49-4.49h4.588v8.98zM8.148 8.981c-1.665 0-3.019 1.355-3.019 3.019s1.355 3.019 3.019 3.019h3.117V8.981H8.148zM8.172 24c-2.489 0-4.515-2.014-4.515-4.49s2.014-4.49 4.49-4.49h4.588v4.441c0 2.503-2.047 4.539-4.563 4.539zm-.024-7.51a3.023 3.023 0 0 0-3.019 3.019c0 1.665 1.365 3.019 3.044 3.019 1.705 0 3.093-1.376 3.093-3.068v-2.97H8.148zm7.704 0h-.098c-2.476 0-4.49-2.014-4.49-4.49s2.014-4.49 4.49-4.49h.098c2.476 0 4.49 2.014 4.49 4.49s-2.014 4.49-4.49 4.49zm-.097-7.509c-1.665 0-3.019 1.355-3.019 3.019s1.355 3.019 3.019 3.019h.098c1.665 0 3.019-1.355 3.019-3.019s-1.355-3.019-3.019-3.019h-.098z"],"duolingo":["58CC02","fff","M14.484 18.213c1.142 1.033 2.657 1.662 4.316 1.662l.294-.001c1.985-.038 3.749-.976 4.905-2.422v1.98c0 2.522-2.043 4.568-4.567 4.568H4.569C2.045 23.998.002 21.954.002 19.43v-1.92c1.181 1.443 2.976 2.365 4.985 2.365l.35-.001c1.61-.027 3.076-.646 4.191-1.648.555.764 1.456 1.26 2.473 1.26 1.023 0 1.928-.502 2.483-1.273zm-5.349-.996c-.989 1.022-2.375 1.658-3.909 1.658h-.239c-2.229 0-4.146-1.343-4.987-3.262v-7.16c.281-.64.68-1.216 1.169-1.699-.035-.731.132-1.469.511-2.128.256-.44.867-.504 1.21-.124l.766.851c.007-.003.014-.003.021-.005-.098-.78.037-1.587.419-2.308.24-.45.757-.53 1.114-.164 0 0 3.939 3.979 4.035 4.084 1.542 1.348 4.066 1.287 5.686-.18.002-.003.007-.005.009-.007.042-.042 3.855-3.9 3.855-3.9.3361-.3451.8619-.3101 1.113.164.385.724.518 1.535.417 2.32.002.001.003.001.004.002l.007.002c.001 0 .002 0 .003.001l.776-.86c.342-.38.954-.316 1.207.124.387.673.553 1.427.509 2.173.496.501.897 1.099 1.169 1.762v6.941c-.816 1.978-2.761 3.373-5.032 3.373H18.8c-1.547 0-2.945-.648-3.936-1.686a.8386.8386 0 0 0-.009-.067c.313-.017.528-.162.688-.33.152-.16.299-.397.299-.776 0 0-.022-.312-.024-.324.693.767 1.696 1.249 2.811 1.249 2.092 0 3.787-1.696 3.787-3.787v-2.243c0-2.092-1.697-3.787-3.787-3.787-2.093 0-3.787 1.695-3.787 3.787v2.243c0 .266.027.526.079.776-.712-.784-1.744-1.278-2.842-1.278-1.239 0-2.339.523-3.064 1.355.063-.274.097-.56.097-.853v-2.243c0-2.092-1.697-3.787-3.788-3.787-2.09 0-3.787 1.695-3.787 3.787v2.243c0 2.093 1.697 3.787 3.787 3.787 1.151 0 2.182-.513 2.876-1.322-.008.035-.039.395-.039.395 0 .378.147.616.298.775.16.168.374.312.688.331a.7783.7783 0 0 0-.012.097zm.997.073c.729.131 1.733.305 1.792.305h.157c.059 0 1.789-.303 1.789-.303-.327.705-1.041 1.194-1.869 1.194-.829 0-1.543-.49-1.869-1.196zm-.971-1.379c.246-1.313 1.462-2.259 2.918-2.259 1.324 0 2.521.97 2.763 2.259v.105c0 .082-.029.115-.103.106l-2.658.473h-.157l-2.66-.476c-.075.01-.103-.023-.103-.105Zm8.023-6.392c.255-.14.549-.22.861-.22.992 0 1.798.804 1.798 1.798v1.919c0 .991-.804 1.797-1.798 1.797-.991 0-1.797-.803-1.797-1.797v-1.542c.034.003.068.005.103.005.64 0 1.16-.518 1.16-1.156 0-.312-.125-.596-.327-.804zM5.162 9.461c.227-.104.48-.162.746-.162.991 0 1.798.804 1.798 1.798v1.919c0 .991-.804 1.797-1.798 1.797-.991 0-1.797-.803-1.797-1.797v-1.571c.089.022.182.034.278.034.641 0 1.16-.518 1.16-1.156 0-.342-.149-.65-.387-.862ZM.002 6.554V4.568C.002 2.044 2.045 0 4.569 0h14.865c2.522 0 4.565 2.044 4.565 4.568v2.041a5.1847 5.1847 0 0 0-.164-.197 4.8592 4.8592 0 0 0-.646-2.284c-.433-.754-1.315-1.037-2.07-.786a4.785 4.785 0 0 0-.327-.774h-.001c-.287-.54-.758-.835-1.248-.908-.493-.073-1.033.072-1.464.515l-3.82 3.864c-1.226 1.11-3.127 1.199-4.313.205-.103-.109-4.025-4.071-4.025-4.071-.427-.438-.966-.584-1.46-.51-.489.073-.961.367-1.248.907v.002c-.133.25-.241.508-.327.771-.753-.252-1.635.029-2.071.782 0 0-.001.001-.001.002-.4.694-.613 1.459-.645 2.23-.057.065-.113.13-.167.197z"],"audible":["F8991C","111","M12.008 17.362L24 9.885v2.028l-11.992 7.509L0 11.912V9.886l12.008 7.477zm0-9.378c-2.709 0-5.085 1.363-6.448 3.47.111-.111.175-.175.286-.254 3.374-2.804 8.237-2.17 10.883 1.362l1.758-1.124c-1.394-2.044-3.786-3.454-6.48-3.454m0 3.47a4.392 4.392 0 0 0-3.548 1.821 3.597 3.597 0 0 1 2.139-.697c1.299 0 2.455.666 3.232 1.79l1.679-1.045c-.729-1.157-2.028-1.87-3.501-1.87M3.897 8.412c4.943-3.897 11.929-2.836 15.652 2.344l.031.032 1.822-1.125a11.214 11.214 0 0 0-9.394-5.085c-3.897 0-7.366 1.996-9.394 5.085.364-.412.824-.903 1.283-1.251"],"playstation":["0070D1","fff","M8.984 2.596v17.547l3.915 1.261V6.688c0-.69.304-1.151.794-.991.636.18.76.814.76 1.505v5.875c2.441 1.193 4.362-.002 4.362-3.152 0-3.237-1.126-4.675-4.438-5.827-1.307-.448-3.728-1.186-5.39-1.502zm4.656 16.241l6.296-2.275c.715-.258.826-.625.246-.818-.586-.192-1.637-.139-2.357.123l-4.205 1.5V14.98l.24-.085s1.201-.42 2.913-.615c1.696-.18 3.785.03 5.437.661 1.848.601 2.04 1.472 1.576 2.072-.465.6-1.622 1.036-1.622 1.036l-8.544 3.107V18.86zM1.807 18.6c-1.9-.545-2.214-1.668-1.352-2.32.801-.586 2.16-1.052 2.16-1.052l5.615-2.013v2.313L4.205 17c-.705.271-.825.632-.239.826.586.195 1.637.15 2.343-.12L8.247 17v2.074c-.12.03-.256.044-.39.073-1.939.331-3.996.196-6.038-.479z"]};
+  const LOGO_RX = [[/netflix|เน็ตฟลิกซ์/i, 'netflix'], [/youtube|ยูทูบ/i, 'youtube'], [/spotify|สปอติฟาย/i, 'spotify'], [/icloud/i, 'icloud'], [/claude/i, 'claude'], [/apple\s*music/i, 'applemusic'], [/apple\s*tv/i, 'appletv'], [/^\s*(hbo\s*)?max($|[^a-z0-9])|hbo/i, 'max'], [/dropbox/i, 'dropbox'], [/notion/i, 'notion'], [/github/i, 'github'], [/figma/i, 'figma'], [/duolingo/i, 'duolingo'], [/audible/i, 'audible'], [/playstation|ps\s*plus|psn/i, 'playstation']];
+  const logoOf = name => { const n = String(name || ''); for (const [rx, k] of LOGO_RX) if (rx.test(n)) return k; return null; };
+  const brandTile = (k, sm) => { const l = LOGO[k]; return '<span class="cat brand' + (sm ? ' sm' : '') + '" style="background:#' + l[0] + ';color:#' + (l[1] === '111' ? '111' : 'fff') + '"><svg class="bi" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="' + l[2] + '"/></svg></span>'; };
+  const itemTile = (x, sm) => { const k = logoOf(x.name); return k ? brandTile(k, sm) : catTile(x.category, sm); };
   const icon = (k, cls) => '<svg class="i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true"><path d="' + P[k] + '"/></svg>';
   const SHAPE = { keep: 'M4 0a4 4 0 100 8 4 4 0 000-8z', cancel: 'M.5 .5h7v7h-7z' };
   const shape = (s, fill) => '<svg viewBox="0 0 8 8" aria-hidden="true"><path d="' + SHAPE[s] + '" ' + (fill ? 'fill="' + fill + '"' : 'class="sk-' + s + '"') + '/></svg>';
@@ -153,10 +160,12 @@
   }
 
   // ---------- โครงหน้า ----------
+  // ระดับความเร่งด่วน: เลยกำหนด = แดง · 0–3 วัน = ส้มอ่อน · 4–7 วัน = อำพัน · มากกว่านั้น = มิ้นต์ (ใช้ชุดเดียวกันทุกหน้า และมีข้อความกำกับเสมอ)
+  const urg = d => d < 0 ? 'late' : d <= 3 ? 'hot' : d <= 7 ? 'warm' : 'far';
   const pill = (cls, txt) => '<span class="pill ' + cls + '">' + esc(txt) + '</span>';
   function itemPills(x, noDays) {
     const p = [];
-    if (!noDays) { if (x.days === 0) p.push(pill('cancel', 'วันนี้')); else if (x.days > 0 && x.days <= 7) p.push(pill('review', 'อีก ' + x.days + ' วัน')); }
+    if (!noDays) { if (x.days === 0) p.push(pill('d-hot', 'วันนี้')); else if (x.days > 0 && x.days <= 7) p.push(pill('d-' + urg(x.days), 'อีก ' + x.days + ' วัน')); }
     if (x.trial) p.push(pill('trial', 'ทดลองฟรี'));
     if (x.endDate && !x.ended && !x.cancelledAt) { const ip = L.installmentProgress(x, today()); p.push(pill('trial', ip ? 'งวด ' + ip.paid + '/' + ip.total : 'ถึง ' + shortDate(x.endDate))); }
     if (x.status !== 'keep') p.push(pill(x.status, STATUS_SHORT[x.status]));
@@ -164,7 +173,7 @@
   }
   function itemRow(x, dim) {
     const whenCls = x.days === 0 ? 'today' : x.days <= 7 ? 'soon' : '';
-    return '<a class="item' + (dim ? ' dim' : '') + '" href="#/item/' + esc(x.id) + '"><div class="row" style="min-width:0;gap:12px">' + catTile(x.category) + '<div class="main"><span class="name">' + esc(x.name) + '</span>' +
+    return '<a class="item' + (dim ? ' dim' : '') + '" href="#/item/' + esc(x.id) + '"><div class="row" style="min-width:0;gap:12px">' + itemTile(x) + '<div class="main"><span class="name">' + esc(x.name) + '</span>' +
       (dim ? '<span class="when">' + (x.cancelledAt ? 'ยกเลิกแล้ว ' + esc(L.fmtThai(x.cancelledAt)) : 'สิ้นสุดแล้ว ' + esc(L.fmtThai(x.endDate))) + '</span>' : '<div class="pills" style="align-items:center"><span class="when ' + whenCls + '">หัก ' + esc(shortDate(x.nxt)) + ' · ' + whenText(x.days) + '</span>' + itemPills(x, true) + (x.days <= 7 || L.payStatus(x, x.nxt, today()) === 'paid' ? payMini(x) : '') + '</div>') +
       '</div></div><div class="amt"><span class="num">' + money(x.amount) + '</span><span class="xs mute">/' + UNIT[x.cycle] + '</span></div></a>';
   }
@@ -209,31 +218,48 @@
     const stack = MS.rows.length ? '<div class="stack" role="img" aria-label="' + esc('สัดส่วนตามหมวด: ' + MS.rows.map(r => catName(r.category) + ' ' + money(r.total, 0)).join(', ')) + '">' +
       MS.rows.map(r => '<i style="flex:' + r.total + ';background:' + CAT[catKey(r.category)].c + '"></i>').join('') + '</div>' +
       '<div class="leg" aria-hidden="true">' + MS.rows.map(r => '<span><i style="background:' + CAT[catKey(r.category)].c + '"></i>' + esc(r.category ? CAT_SHORT[r.category] : 'ไม่ระบุหมวด') + ' ' + money(r.total, 0) + '</span>').join('') + '</div>' : '';
-    const hero = '<section class="hero" aria-label="สรุปค่าใช้จ่ายเดือนนี้"><div style="display:flex;flex-direction:column;gap:2px"><span class="lab">เดือนนี้ (' + MONTHS_FULL[cm - 1] + ') ต้องจ่าย</span><span class="big">' + money(monthAll, 0) + '</span>' +
-      '<span class="sub">' + (budLine || payLine) + '</span></div>' + stack +
-      '<div class="foot">' + (budLine ? payLine + ' · ' : '') + 'เฉลี่ย ' + money(total, 0) + '/เดือน · ' + money(total * 12, 0) + '/ปี</div></section>';
+    const yr = act.filter(x => x.cycle === 'year'), yrNote = yr.length ? '<div class="xs" style="color:var(--hero-sub)">มีรายปี ' + yr.length + ' รายการ · รวม ' + money(yr.reduce((a, x) => a + x.amount, 0), 0) + '/ปี (เฉลี่ย ' + money(yr.reduce((a, x) => a + x.mcost, 0), 0) + '/เดือน) · ยอดบนนับเต็มเฉพาะเดือนที่ถึงกำหนด</div>' : '';
+    const hero = '<section class="hero" aria-label="สรุปค่าใช้จ่ายเดือนนี้"><div class="hrow"><img class="hmas" src="icons/lung-nobg.webp" alt="" width="104" height="104"><div class="hmain"><span class="lab">คาดว่าจะจ่ายเดือนนี้ (' + MONTHS_FULL[cm - 1] + ')</span><span class="big">' + money(monthAll, 0) + '</span><span class="nchip">' + act.length + ' บริการที่ใช้อยู่</span></div></div>' +
+      '<span class="sub">' + (budLine || payLine) + '</span>' + stack +
+      '<div class="foot">' + (budLine ? payLine + ' · ' : '') + 'เฉลี่ย ' + money(total, 0) + '/เดือน · ' + money(total * 12, 0) + '/ปี</div>' + yrNote + '</section>';
     // เงินเก็บเดือนนี้: รายการรอบ 3 เดือน/ปี ที่เปิดเก็บล่วงหน้า และเดือนนี้อยู่ในช่วงเก็บ (แยกจากยอดหักจริง ไม่นับรวมงบ)
     const plans = act.map(x => ({ x, p: L.savingPlan(x, tNow) })).filter(o => o.p && o.p.inWindow).sort((a, b) => a.p.due < b.p.due ? -1 : 1);
     const saveSec = plans.length ? (() => {
       const need = plans.reduce((s, o) => s + o.p.per, 0), done = plans.filter(o => o.p.curSaved).reduce((s, o) => s + o.p.per, 0);
-      const row = ({ x, p }) => '<div class="srow">' + catTile(x.category, true) + '<a class="main" href="#/item/' + esc(x.id) + '"><span class="name">' + esc(x.name) + '</span><span class="xs mute">เก็บแล้ว ' + money(p.savedAmt, 0) + ' / ' + money(x.amount, 0) + ' · จ่าย ' + esc(shortDate(p.due)) + '</span>' +
+      const row = ({ x, p }) => '<div class="srow">' + itemTile(x, true) + '<a class="main" href="#/item/' + esc(x.id) + '"><span class="name">' + esc(x.name) + '</span><span class="xs mute">เก็บแล้ว ' + money(p.savedAmt, 0) + ' / ' + money(x.amount, 0) + ' · จ่าย ' + esc(shortDate(p.due)) + '</span>' +
         (p.missed.length ? '<span class="xs miss">ยังไม่ได้ติ๊ก ' + p.missed.length + ' เดือนก่อนหน้า</span>' : '') + '</a>' +
         '<button type="button" class="savebtn" data-act="saveTick" data-id="' + esc(x.id) + '" data-ym="' + p.cur + '" aria-pressed="' + p.curSaved + '" aria-label="' + esc((p.curSaved ? 'เก็บแล้ว ' : 'ติ๊กว่าเก็บแล้ว ') + x.name + ' ' + money(p.per, 0)) + '">' + (p.curSaved ? icon('check', 's') + 'เก็บแล้ว' : 'เก็บ ' + money(p.per, 0)) + '</button></div>';
       return '<section class="savecard" aria-labelledby="svT"><div class="sechd"><h2 id="svT">เงินเก็บเดือนนี้</h2><span class="sm mute num" style="font-weight:600">' + money(done, 0) + ' / ' + money(need, 0) + '</span></div>' +
         '<p class="xs mute">กันเงินไว้สำหรับค่าใช้จ่ายก้อนใหญ่ที่รู้ล่วงหน้า (ไม่นับรวมในยอดต้องจ่ายและงบ)</p>' + plans.map(row).join('') + '</section>';
     })() : '';
     const rev = toRev.length ? '<a class="revlink" href="#/review"><span class="tx"><b>จะยกเลิก ' + toRev.length + ' รายการ</b><span class="xs">≈ ' + money(revCost, 0) + '/เดือน · ทบทวนทีละรายการ</span></span>' + icon('right', 's') + '</a>' : '';
-    // หักภายใน 7 วัน: การ์ดเลื่อนแนวนอน สีพื้นตามหมวด
-    const upCard = x => { const m = TINT[catKey(x.category)]; return '<a class="up" href="#/item/' + esc(x.id) + '" style="background:' + m.bg + '" aria-label="' + esc(x.name + ' ' + money(x.amount) + ' หัก' + whenText(x.days)) + '"><span class="bd' + (x.days === 0 ? ' now' : '') + '">' + whenText(x.days) + '</span><span class="ic" style="color:' + m.ink + '">' + icon('c_' + catKey(x.category)) + '</span><span style="display:flex;flex-direction:column"><span class="nm">' + esc(x.name) + '</span><span class="am">' + money(x.amount) + '</span>' + (payMini(x) ? '<span class="pills" style="margin-top:4px">' + payMini(x) + '</span>' : '') + '</span></a>'; };
-    const soonSorted = soon.slice().sort((a, b) => a.days - b.days || b.amount - a.amount);
-    const upcoming = '<section aria-labelledby="upT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="upT">หักเร็วๆ นี้' + (soon.length ? ' <span class="sm mute" style="font-weight:500">· 7 วัน ' + money(soonSum, 0) + '</span>' : '') + '</h2><a class="lk" href="#/calendar">ดูปฏิทิน</a></div>' +
-      (soon.length ? '<div class="ups">' + soonSorted.map(upCard).join('') + '</div>' : '<div class="upnone">' + (soon7.length ? 'จ่ายครบทุกรายการใน 7 วันนี้แล้ว' : 'ไม่มีรายการหักใน 7 วันนี้') + '</div>') + '<a class="xs lk" href="#/settings" style="align-self:flex-start">อยากให้เตือนตอนไม่ได้เปิดแอป? ส่งเข้าปฏิทินมือถือ</a></section>';
+    // ใกล้ถึงวันจ่าย: รายการเดียว (เลยกำหนด/ถึงวันนี้ก่อน แล้วเรียงตามวันที่ใกล้ที่สุด) ; จ่ายแล้วไม่แสดง ; ถ้ามีน้อยกว่า 3 รายการ เติมรายการถัดไปที่ยังไม่จ่ายให้เห็นว่าอะไรจะมา
+    const dueRows = payRows().map(r => ({ x: r.item, date: r.date, left: -r.late }));
+    const seen = new Set(dueRows.map(r => r.x.id + '|' + r.date));
+    const nearRows = soon.filter(x => !seen.has(x.id + '|' + x.nxt)).map(x => ({ x, date: x.nxt, left: x.days }));
+    let listRows = dueRows.concat(nearRows).sort((a, b) => a.left - b.left || b.x.amount - a.x.amount);
+    if (listRows.length < 3) {
+      const have = new Set(listRows.map(r => r.x.id + '|' + r.date));
+      const more = act.filter(x => x.days > 7 && x.days <= 60 && !have.has(x.id + '|' + x.nxt) && L.payStatus(x, x.nxt, tNow) !== 'paid').sort((a, b) => a.days - b.days).slice(0, 3 - listRows.length);
+      listRows = listRows.concat(more.map(x => ({ x, date: x.nxt, left: x.days })));
+    }
+    const soonRow = r => {
+      const x = r.x, late = r.left < 0, txt = r.left === 0 ? 'วันนี้' : late ? 'เลย ' + (-r.left) + ' วัน' : 'อีก ' + r.left + ' วัน';
+      const st = L.payStatus(x, r.date, tNow), lateCls = late ? 'late' : urg(r.left);
+      return '<div class="srow soonrow">' + itemTile(x, true) + '<a class="main" href="#/item/' + esc(x.id) + '"><span class="name">' + esc(x.name) + '</span><span class="xs mute">' + money(x.amount) + ' · หัก ' + esc(shortDate(r.date)) + '</span></a>' +
+        '<span class="rgt"><span class="pill d-' + lateCls + '">' + txt + '</span>' + (st === 'due' || st === 'upcoming' ? payBtn(x, r.date, st) : '') + '</span></div>';
+    };
+    const upcoming = '<section aria-labelledby="upT" style="display:flex;flex-direction:column;gap:6px"><div class="sechd"><h2 id="upT" class="bellh">' + icon('bell') + ' ใกล้ถึงวันจ่าย</h2><a class="lk" href="#/calendar">ดูทั้งหมด ' + icon('right', 's') + '</a></div>' +
+      (listRows.length ? '<div class="soonlist">' + listRows.slice(0, 5).map(soonRow).join('') + '</div>' + (listRows.length > 5 ? '<p class="xs mute">และอีก ' + (listRows.length - 5) + ' รายการ ดูต่อในปฏิทิน</p>' : '') : '<div class="upnone">' + (soon7.length ? 'จ่ายครบทุกรายการใน 7 วันนี้แล้ว ลุงสบายใจ' : 'ไม่มีรายการใกล้ถึงวันจ่าย') + '</div>') +
+      '<p class="xs mute">แตะ “จ่ายเงิน” เมื่อจ่ายเรียบร้อย ลุงจะจำไว้ว่ารอบนี้จ่ายแล้ว · <a class="lk" href="#/settings" style="display:inline;min-height:0;padding:0;font-size:12px">อยากให้เตือนตอนไม่ได้เปิดแอป? ส่งเข้าปฏิทินมือถือ</a></p></section>';
+    const addBig = state.readOnly ? '' : '<a class="btn primary block addbig" href="#/add">' + icon('plus') + ' เพิ่มรายการ</a>';
     const sv = L.savedSummary(state.items);
     const arc = arch.length ? '<button type="button" class="disc" data-act="arch" aria-expanded="' + ui.arch + '"><span style="display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left"><span>ยกเลิก/สิ้นสุดแล้ว (' + arch.length + ')</span>' + (sv.count ? '<span class="xs" style="color:var(--accent-t);font-weight:600">ประหยัดได้ ≈ ' + money(sv.perYear, 0) + '/ปี จากที่ยกเลิก</span>' : '') + '</span>' + icon(ui.arch ? 'chevU' : 'chevD', 's') + '</button>' +
       (ui.arch ? '<div class="list flat">' + arch.map(x => itemRow(x, true)).join('') + '</div>' : '') : '';
     const tp = L.parseISO(tNow), wd = new Date(Date.UTC(tp.y, tp.m - 1, tp.d)).getUTCDay();
-    return '<header class="head home"><div class="t"><span class="sm mute">' + WEEKDAY_FULL[wd] + ' ' + tp.d + ' ' + MONTHS_FULL[tp.m - 1] + ' ' + (tp.y + 543) + '</span><h1>ค่าบริการของฉัน</h1></div><span class="cnt">' + act.length + ' บริการ</span></header>' +
-      noticesHtml() + budgetNotice() + trialNotice(act, tNow) + payCard() + hero + rev + saveSec + upcoming +
+    return '<header class="head brandhd"><a class="brandl" href="#/" aria-label="ลุงเตือน หน้าแรก"><img class="blogo" src="icons/lung-logo.webp" alt="" width="44" height="44"><span class="bname">ลุงเตือน</span></a><a class="icon-btn" href="#/settings" data-act="tab" aria-label="ตั้งค่า">' + icon('sliders') + '</a></header>' +
+      '<p class="slogan">ลุงเตือน จำแม่นทุกบิล เดือนนี้มีอะไรต้องจ่าย ลุงบอกให้</p>' +
+      noticesHtml() + hero + upcoming + budgetNotice() + trialNotice(act, tNow) + addBig + rev + saveSec +
       '<section aria-labelledby="allT" style="display:flex;flex-direction:column;gap:8px"><div class="sechd"><h2 id="allT">บริการทั้งหมด</h2><button type="button" class="icon-btn" data-act="openSort" aria-label="เรียงลำดับ">' + icon('sort') + '</button></div>' +
       '<div class="chips" role="group" aria-label="กรองตามสถานะ">' + chips + '</div>' +
       (list.length ? groupedList(list) : '<div class="upnone" style="text-align:center">ไม่มีรายการในหมวดนี้</div>') + '</section>' + arc;
@@ -244,6 +270,7 @@
     list.forEach(x => { const k = x.category || 'none'; if (!g.has(k)) g.set(k, []); g.get(k).push(x); });
     const groups = [...g.entries()].map(([k, items]) => ({ k, items, cost: items.reduce((s, x) => s + x.mcost, 0) }))
       .sort((a, b) => (a.k === 'none') - (b.k === 'none') || b.cost - a.cost);
+    if (curRoute.name === 'all') { if (!ui.allSeeded) { groups.forEach(o => { ui.homeOpen[o.k] = true; }); ui.allSeeded = true; } } else ui.allSeeded = false;
     return '<div class="groups">' + groups.map(({ k, items, cost }) => {
       const open = !!ui.homeOpen[k], id = 'hg-' + k;
       return '<div class="grp"><button type="button" class="drop" data-act="homeCat" data-v="' + k + '" aria-expanded="' + open + '" aria-controls="' + id + '"><span class="dl">' + catTile(k === 'none' ? null : k, true) + '<span style="display:flex;flex-direction:column;text-align:left;min-width:0"><b>' + esc(catName(k === 'none' ? null : k)) + '</b><span class="xs mute">' + items.length + ' รายการ · ' + money(cost, 0) + '/เดือน</span></span></span>' + icon(open ? 'chevU' : 'chevD', 's') + '</button>' +
@@ -251,7 +278,7 @@
     }).join('') + '</div>';
   }
   function viewWelcome() {
-    return noticesHtml() + '<div class="center-col" style="padding-top:24px"><img class="logo" src="icons/icon-192.png" alt="" width="88" height="88"><div><h1>แจ้งเตือนบริการรายเดือน</h1><p class="mute" style="margin-top:4px">จดบริการที่ถูกหักเงินประจำ จะได้รู้ว่าเดือนนี้เสียเท่าไร อะไรจะหักเร็วๆ นี้ และอันไหนควรยกเลิก</p></div>' +
+    return noticesHtml() + '<div class="center-col" style="padding-top:24px"><img class="lung" src="icons/lung-full.webp" alt="ลุงเตือนกำลังชูกระดิ่ง" width="200" height="300"><div><h1>ลุงเตือน</h1><p class="mute" style="margin-top:4px">ลุงจะแก่แล้ว แต่เรื่องวันจ่ายเงิน ลุงจำแม่นนะ! จดบริการที่หักเงินประจำไว้ แล้วลุงจะคอยเตือนให้คุณใช้จ่ายอย่างมีระบบ</p></div>' +
       '<div class="steps card" style="padding:16px"><div class="step"><span class="n">1</span><span>จดบริการที่นึกออก (ชื่อ ราคา วันหัก)</span></div><div class="step"><span class="n">2</span><span>เช็กบิลบัตรหรือมือถือย้อนหลัง 2 เดือน เพื่อหาบริการที่ลืม</span></div><div class="step"><span class="n">3</span><span>ตั้งสถานะ ใช้อยู่ / จะยกเลิก</span></div></div>' +
       '<a class="btn primary block" href="#/add">เพิ่มบริการแรก</a><button type="button" class="btn tint block" data-act="importPick">นำเข้าไฟล์สำรอง</button>' +
       '<p class="xs mute" style="display:flex;gap:6px;align-items:flex-start;text-align:left">' + icon('shield', 's') + '<span>ไม่มีบัญชี ไม่มีเซิร์ฟเวอร์ ไม่เก็บสถิติการใช้งาน ข้อมูลอยู่ในเครื่องนี้เท่านั้น</span></p></div>';
@@ -325,7 +352,7 @@
       '<button type="button" class="mt" data-act="calPicker" aria-label="เลือกเดือน (ตอนนี้ ' + MONTHS_FULL[m - 1] + ' ' + (y + 543) + ')"><span class="mtt">' + MONTHS_FULL[m - 1] + ' ' + (y + 543) + ' ' + icon('chevD', 's') + '</span><span class="xs mute num">01–' + dim + ' ' + MONTHS_SHORT[m - 1] + '</span></button>' +
       '<button type="button" class="icon-btn soft" data-act="calNext" aria-label="เดือนถัดไป">' + icon('right', 's') + '</button></div>' +
       '<div class="dow" aria-hidden="true"><span class="sun">อา.</span><span>จ.</span><span>อ.</span><span>พ.</span><span>พฤ.</span><span>ศ.</span><span class="sat">ส.</span></div><div class="days">' + cells + '</div>' + legend + '</section>' +
-      '<section class="card sumbar" aria-label="สรุปยอดเดือน' + MONTHS_FULL[m - 1] + '">' + sumcol('จ่ายแล้ว', paid, 'okc') + sumcol('ยังไม่จ่าย', dueS, dueS > 0 ? 'overc' : '') + sumcol('ยังไม่ถึง', upcoming) + sumcol('รวมเดือนนี้', monthSum) + '</section>' +
+      '<section class="card sumbar" aria-label="สรุปยอดเดือน' + MONTHS_FULL[m - 1] + '">' + sumcol('จ่ายแล้ว', paid, 'okc') + sumcol('ยังไม่จ่าย', dueS, dueS > 0 ? 'overc' + (payRows().some(r => r.late > 0) ? ' latec' : '') : '') + sumcol('ยังไม่ถึง', upcoming) + sumcol('รวมเดือนนี้', monthSum) + '</section>' +
       (unrec > 0 ? '<p class="xs mute">มี ' + money(unrec, 0) + ' เป็นรอบก่อนเริ่มบันทึกการจ่าย (ไม่รู้ว่าจ่ายหรือยัง) แตะ “จ่ายแล้ว” ที่รายการนั้นเพื่อย้อนบันทึกได้</p>' : '') +
       '<div class="chips payf" role="group" aria-label="กรองตามการจ่าย">' + [['all', 'ทั้งหมด', all.length], ['paid', 'จ่ายแล้ว', nPaid], ['unpaid', 'ยังไม่จ่าย', nUnpaid]].map(c => '<button type="button" class="chip" data-act="calPay" data-v="' + c[0] + '" aria-pressed="' + (pf === c[0]) + '">' + c[1] + ' <span class="n">' + c[2] + '</span></button>').join('') + '</div>' +
       '<section aria-label="กำหนดหักเงิน"><div class="row" style="justify-content:space-between"><h2>' + esc(heading) + ' (' + shown.length + ')</h2>' + (sel ? '<button type="button" class="btn ghost acc" data-act="calToggle">ดูทั้งเดือน</button>' : (inThis ? '<button type="button" class="btn ghost acc" data-act="calToggle">ดูเฉพาะวันนี้</button>' : '')) + '</div>' +
@@ -464,10 +491,13 @@
   // บริการยอดนิยม: แตะแล้วเติมชื่อ + หมวดให้ (ไม่เติมราคา เพราะแพ็กเกจและราคาเปลี่ยนบ่อย) แล้วโฟกัสช่องราคาทันที
   // เรียงตามหมวด (ดูหนัง → เพลง → คลาวด์ → งาน → เน็ต) แสดงเป็นตาราง 2 คอลัมน์ กว้างเท่ากัน พร้อมไอคอนหมวด
   const SVC = [['Netflix', 'entertainment'], ['YouTube Premium', 'entertainment'], ['Disney+ Hotstar', 'entertainment'], ['Spotify', 'music'], ['iCloud+', 'cloud'], ['Google One', 'cloud'], ['ChatGPT', 'work'], ['Claude', 'work'], ['Canva', 'work'], ['อินเทอร์เน็ตบ้าน', 'telecom']];
+  const SVC_MORE = [['Max', 'entertainment'], ['Apple TV+', 'entertainment'], ['PlayStation Plus', 'entertainment'], ['Audible', 'entertainment'], ['Apple Music', 'music'], ['Dropbox', 'cloud'], ['Notion', 'work'], ['GitHub', 'work'], ['Figma', 'work'], ['Duolingo', 'learn']];
   function svcPicker(d) {
     if (d.id) return '';
+    const more = ui.svcMore || SVC_MORE.some(([n]) => n === d.name);
     return '<div class="field" role="group" aria-labelledby="svl"><span id="svl" class="lbl">บริการยอดนิยม <span class="hint">· แตะเพื่อเติมชื่อและหมวด</span></span><div class="svcgrid">' +
-      SVC.map(([n, c]) => '<button type="button" class="svc' + (d.name === n ? ' on' : '') + '" data-act="svcPick" data-v="' + esc(n) + '" data-c="' + c + '" aria-pressed="' + (d.name === n) + '">' + catTile(c, true) + '<span>' + esc(n) + '</span></button>').join('') + '</div></div>';
+      (SVC.concat(more ? SVC_MORE : [])).map(([n, c]) => '<button type="button" class="svc' + (d.name === n ? ' on' : '') + '" data-act="svcPick" data-v="' + esc(n) + '" data-c="' + c + '" aria-pressed="' + (d.name === n) + '">' + (logoOf(n) ? brandTile(logoOf(n), true) : catTile(c, true)) + '<span>' + esc(n) + '</span></button>').join('') + '</div>' +
+      '<button type="button" class="btn tint block" data-act="svcMore" aria-expanded="' + more + '">' + (more ? 'ซ่อนบริการอื่น' : 'ดูบริการอื่น (' + SVC_MORE.length + ')') + '</button></div>';
   }
   // ---------- เก็บเงินล่วงหน้า (รายการรอบ 3 เดือน/ปี) ----------
   const SAVE_MAX_UI = { quarter: 3, year: 12 };
@@ -665,7 +695,7 @@
     }    let body;
     const PS = payStats(from, to);
     const sc2 = (cls, lab, v, vcls) => '<div class="sc"><span class="pills"><span class="pill ' + cls + '">' + lab + '</span></span><b class="num ' + vcls + '">' + money(v, 0) + '</b></div>';
-    const payCard2 = '<section class="card sumbar sum2" aria-label="สถานะการจ่าย' + esc(where) + '">' + sc2('keep', 'จ่ายแล้ว', PS.paid, 'okc') + sc2('unpaid', 'ยังไม่จ่าย', PS.unpaid, PS.unpaid > 0 ? 'overc' : '') + '</section>' +
+    const payCard2 = '<section class="card sumbar sum2" aria-label="สถานะการจ่าย' + esc(where) + '">' + sc2('keep', 'จ่ายแล้ว', PS.paid, 'okc') + sc2('unpaid', 'ยังไม่จ่าย', PS.unpaid, PS.unpaid > 0 ? 'overc' + (to < today() ? ' latec' : '') : '') + '</section>' +
       (PS.unrecN ? '<p class="xs mute" style="text-align:center">ไม่รวม ' + money(PS.unrec, 0) + ' ที่เป็นรอบก่อนเริ่มบันทึกการจ่าย ไม่รู้ว่าจ่ายหรือยัง</p>' : '');
     const totalCard = '<section class="hero" aria-label="ยอดรวม' + esc(where) + '"><div style="display:flex;flex-direction:column;gap:2px"><span class="lab">' + (isYear ? 'รวม 12 เดือน' : isNow ? 'รวมเดือนนี้' : 'รวมเดือน' + MONTHS_FULL[m - 1]) + '</span><span class="big">' + money(S.total, 0) + '</span><span class="sub">หัก ' + S.count + ' ครั้ง</span></div>' + budget + '</section>' + (S.rows.length ? payCard2 : '');
     if (!S.rows.length) {
@@ -685,7 +715,7 @@
         .filter(r => r.n > 0).sort((a, b) => b.total - a.total || (a.x.name < b.x.name ? -1 : 1));
       const open = !!ui.repAll, maxT = svcRows.length ? svcRows[0].total : 0;
       const svcList = svcRows.map(r => { const k = CAT[catKey(r.x.category)];
-        return '<li class="mrow"><a class="mrowbtn" href="#/item/' + esc(r.x.id) + '" aria-label="' + esc(r.x.name + ' รวม ' + money(r.total, 0) + ' ' + r.n + ' ครั้ง') + '"><div class="row" style="gap:10px;min-width:0">' + catTile(r.x.category, true) + '<div style="min-width:0;flex:1"><div class="row" style="justify-content:space-between;gap:8px"><span class="mn">' + esc(r.x.name) + '</span><span class="num mv">' + money(r.total, 0) + '</span></div>' +
+        return '<li class="mrow"><a class="mrowbtn" href="#/item/' + esc(r.x.id) + '" aria-label="' + esc(r.x.name + ' รวม ' + money(r.total, 0) + ' ' + r.n + ' ครั้ง') + '"><div class="row" style="gap:10px;min-width:0">' + itemTile(r.x, true) + '<div style="min-width:0;flex:1"><div class="row" style="justify-content:space-between;gap:8px"><span class="mn">' + esc(r.x.name) + '</span><span class="num mv">' + money(r.total, 0) + '</span></div>' +
           '<div class="row" style="justify-content:space-between;gap:8px"><span class="xs mute">' + (r.n > 1 ? money(r.x.amount, 0) + ' × ' + r.n + ' ครั้ง' : '1 ครั้ง · ' + money(r.x.amount, 0)) + ' · ' + pctTxt(pctOf(r.total)) + '</span></div>' + (PS.by[r.x.id] && PS.by[r.x.id].unpaid > 0 ? '<span class="pills"><span class="pill unpaid">ยังไม่จ่าย</span></span>' : PS.by[r.x.id] && PS.by[r.x.id].paid > 0 ? '<span class="pills"><span class="pill keep">จ่ายแล้ว</span></span>' : '') + '</div>' + icon('right', 's') + '</div>' +
           '<div class="mbar" aria-hidden="true"><i style="width:' + Math.max(maxT ? r.total / maxT * 100 : 0, 1.5).toFixed(1) + '%;background:' + k.c + '"></i></div></a></li>'; }).join('');
       // แยกตามบริการ: เป็นหัวข้อพับได้ (ปิดไว้ก่อน) แตะเพื่อกางดูทุกบริการ ; สถานะกาง/พับคงอยู่ตอนเปลี่ยนเดือน
@@ -723,6 +753,19 @@
     const cur = window.SWTheme ? window.SWTheme.pref() : 'auto';
     return '<div class="themeseg" role="group" aria-label="เลือกธีมสี">' + [['auto', 'ตามเครื่อง'], ['light', 'สว่าง'], ['dark', 'มืด']].map(([k, l]) => '<button type="button" data-act="themeSet" data-v="' + k + '" aria-pressed="' + (cur === k) + '">' + l + '</button>').join('') + '</div>';
   }
+  // ---------- วิธีใช้ ----------
+  function viewHelp() {
+    const sample = (cls, t) => '<span class="pill ' + cls + '">' + t + '</span>';
+    const card = (id, h, body) => '<section class="card helpc" aria-labelledby="' + id + '"><h2 id="' + id + '">' + h + '</h2>' + body + '</section>';
+    return headBack('#/settings', 'วิธีใช้ลุงเตือน', 'อ่านจบใน 1 นาที') +
+      '<p class="slogan" style="margin-top:0">ลุงจะแก่แล้ว แต่เรื่องวันจ่ายเงิน ลุงจำแม่นนะ!</p>' +
+      card('h1', 'ลุงเตือนทำอะไรให้', '<p class="sm">จดบริการที่ถูกหักเงินประจำ (ชื่อ ราคา วันหัก) แล้วลุงจะบอกว่าเดือนนี้คาดว่าจะจ่ายเท่าไร อะไรใกล้ถึงวันจ่าย และเหลืออีกกี่วัน</p>') +
+      card('h2', '3 ขั้นง่ายๆ', '<ol class="helpol"><li><b>เพิ่มรายการ</b> แตะ “เพิ่มรายการ” ใส่ชื่อ ราคา และวันที่ถูกหักเงิน</li><li><b>ดูใกล้ถึงวันจ่าย</b> หน้าแรกเรียงตามวันที่ใกล้ที่สุด พร้อมบอกว่าอีกกี่วัน</li><li><b>แตะ “จ่ายเงิน”</b> เมื่อจ่ายเรียบร้อย ลุงจะจำไว้ว่ารอบนี้จ่ายแล้วและไม่เตือนซ้ำ</li></ol>') +
+      card('h3', 'สีและป้ายบอกอะไร', '<div class="helpleg"><div>' + sample('d-late', 'เลย 2 วัน') + '<span>เลยกำหนดแล้ว ต้องรีบดู</span></div><div>' + sample('d-hot', 'อีก 2 วัน') + '<span>ใกล้มาก (ภายใน 3 วัน)</span></div><div>' + sample('d-warm', 'อีก 6 วัน') + '<span>ใกล้ถึงแล้ว (4–7 วัน)</span></div><div>' + sample('d-far', 'อีก 20 วัน') + '<span>ยังอีกนาน</span></div><div>' + sample('keep', icon('check', 's') + 'จ่ายแล้ว') + '<span>จ่ายรอบนี้แล้ว</span></div></div><p class="xs mute">ทุกป้ายมีข้อความกำกับเสมอ ไม่ต้องดูสีอย่างเดียว</p>') +
+      card('h4', 'ลุงเตือนตอนไหน', '<p class="sm">ลุงเตือนเมื่อคุณเปิดแอป โดยจะขึ้นรายการที่ถึงกำหนดหรือใกล้ถึงกำหนดและยังไม่จ่าย ถ้าอยากให้เตือนตอนไม่ได้เปิดแอป ให้ส่งวันหักเข้าปฏิทินมือถือที่หน้าตั้งค่า</p><p class="sm mute">ตอนนี้ลุงยังไม่ส่งข้อความเตือนเข้า LINE เอง เพราะแอปไม่มีเซิร์ฟเวอร์</p>') +
+      card('h5', 'ข้อมูลของคุณ', '<p class="sm">ข้อมูลเก็บในเครื่องนี้เท่านั้น ไม่มีบัญชีและไม่ส่งออกไปไหน เปลี่ยนเครื่องหรือล้างข้อมูลแล้วจะหาย ควรสำรองข้อมูลไว้เป็นระยะ</p><a class="btn block" href="#/settings">ไปหน้าตั้งค่าและสำรองข้อมูล</a>') +
+      '<button type="button" class="btn primary block" data-act="tourOpen">ดูแนะนำการใช้งานอีกครั้ง</button>';
+  }
   function viewSettings() {
     const b = L.backupStatus(state, today());
     const row = (t, s, act, label) => '<div class="row" style="justify-content:space-between;min-height:60px"><div style="display:flex;flex-direction:column"><span style="font-weight:600">' + t + '</span><span class="xs mute">' + s + '</span></div><button type="button" class="btn tint" style="min-height:44px;padding:0 16px;font-size:13px" data-act="' + act + '">' + label + '</button></div>';
@@ -732,7 +775,7 @@
       '<section class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:10px" aria-labelledby="thT"><div><h2 id="thT">ธีมสี</h2><p class="sm mute">ตามเครื่องจะสลับสว่าง/มืดเองตามการตั้งค่าของมือถือ</p></div>' + themeSeg() + '</section>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px"><div class="row" style="justify-content:space-between;min-height:60px"><div style="display:flex;flex-direction:column"><span style="font-weight:600">งบรายเดือน</span><span class="xs mute">' + (state.budget ? money(state.budget, 0) + ' ต่อเดือน · ดูผลในหน้าสรุป' : 'ยังไม่ตั้ง (ไม่บังคับ)') + '</span></div><button type="button" class="btn tint" style="min-height:44px;padding:0 16px;font-size:13px" data-act="budgetEdit">' + (state.budget ? 'แก้ไข' : 'ตั้งงบ') + '</button></div></section>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px 8px" aria-labelledby="exT"><h2 id="exT" style="padding-top:12px">ส่งออกเป็นไฟล์</h2>' + row('ปฏิทินมือถือ (.ics)', 'ให้ปฏิทินเตือนก่อนวันหักเงิน แม้ไม่ได้เปิดแอป · ตามที่ตั้งเตือนไว้ในแต่ละรายการ', 'ics', 'ส่งออก') + row('ตาราง CSV', 'เปิดใน Excel ภาษาไทยไม่เพี้ยน', 'csv', 'ส่งออก') + '</section>' +
-      '<section class="card" style="border-radius:20px;padding:4px 16px"><div class="row" style="justify-content:space-between;min-height:60px"><div style="display:flex;flex-direction:column"><span style="font-weight:600">แนะนำการใช้งาน</span><span class="xs mute">ดูวิธีใช้แอปใน 5 ขั้นสั้นๆ</span></div><button type="button" class="btn tint" style="min-height:44px;padding:0 16px;font-size:13px" data-act="tourOpen">ดูอีกครั้ง</button></div></section>' +
+      '<section class="card" style="border-radius:20px;padding:4px 16px"><div class="row" style="justify-content:space-between;min-height:60px"><div style="display:flex;flex-direction:column"><span style="font-weight:600">วิธีใช้ลุงเตือน</span><span class="xs mute">สี ป้าย และลุงเตือนตอนไหน · แนะนำ 6 ขั้น</span></div><a class="btn tint" style="min-height:44px;padding:0 16px;font-size:13px" href="#/help">เปิดอ่าน</a></div></section>' +
       '<section class="card" style="border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:6px" aria-labelledby="fbT"><h2 id="fbT">ส่งความคิดเห็น</h2><p class="sm mute">แอปไม่เก็บสถิติ จึงรู้ปัญหาก็ต่อเมื่อคุณบอก</p><p class="sm">' + (FEEDBACK_NOTE ? esc(FEEDBACK_NOTE) : 'บอกคนที่ส่งแอปนี้ให้คุณได้เลย') + '</p><p class="xs mute">เวอร์ชันทดสอบ ' + APP_VERSION + '</p></section>' +
       '<section class="card" style="border-radius:20px;padding:4px 16px;border-color:var(--bad)"><div class="row" style="justify-content:space-between;min-height:60px;gap:12px"><div style="display:flex;flex-direction:column;min-width:0"><span style="font-weight:600">ล้างข้อมูลทั้งหมด</span><span class="xs mute">ลบรายการ งบ และข้อมูลที่เก็บในเครื่องนี้ ย้อนคืนไม่ได้ (ไฟล์สำรองที่ดาวน์โหลดไว้ไม่ถูกลบ)</span></div><button type="button" class="btn bad" style="min-height:44px;padding:0 16px;font-size:13px;flex:none" data-act="wipeAsk">ล้าง</button></div></section>' +
       '<p class="xs mute" style="display:flex;gap:8px;align-items:flex-start;padding:0 8px">' + icon('shield', 's') + '<span>ไม่มีเซิร์ฟเวอร์ ไม่มีบัญชี ไม่เก็บสถิติการใช้งาน · วันที่คำนวณตามเขตเวลา Asia/Bangkok</span></p>';
@@ -758,7 +801,7 @@
     const seg = p[0] || 'home';
     let id = null;
     if (p[1]) { try { id = decodeURIComponent(p[1]); } catch (e) { id = ''; } } // ลิงก์เพี้ยน (% ผิดรูป) ต้องไม่ทำให้แอปพัง
-    return { name: seg === 'item' || seg === 'edit' || seg === 'add' || seg === 'review' || seg === 'calendar' || seg === 'report' || seg === 'settings' || seg === 'install' ? seg : 'home', id };
+    return { name: seg === 'item' || seg === 'edit' || seg === 'add' || seg === 'review' || seg === 'calendar' || seg === 'report' || seg === 'settings' || seg === 'install' || seg === 'help' || seg === 'soon' || seg === 'all' ? seg : 'home', id };
   }
   let curRoute = parseRoute();
   // ---------- ประวัติการนำทาง ----------
@@ -782,6 +825,8 @@
       case 'report': html = viewReport(); nav = 'report'; break;
       case 'settings': html = viewSettings(); nav = 'settings'; break;
       case 'install': html = viewInstall(); break;
+      case 'help': html = viewHelp(); break;
+      case 'soon': case 'all': html = viewHome(); nav = 'home'; break;
       case 'item': html = viewItem(r.id); break;
       case 'review': html = viewReview(); break;
       case 'add': case 'edit': html = viewForm(r.name === 'edit' ? r.id : null); bar = '<div class="savebar"><a class="btn" href="' + (r.name === 'edit' ? '#/item/' + esc(r.id) : '#/') + '" data-act="formCancel" data-fallback="' + (r.name === 'edit' ? '#/item/' + esc(r.id) : '#/') + '">ยกเลิก</a><button type="button" class="btn primary" data-act="formSave">บันทึกบริการ</button></div>'; break;
@@ -804,7 +849,9 @@
     document.body.classList.toggle('has-bar', !!bar);
     if (keepId && $(keepId)) { try { $(keepId).focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
     lastToday = today();
+    if ((r.name === 'soon' || r.name === 'all') && !keepScroll) scrollToSection(r.name === 'soon' ? 'upT' : 'allT');
   }
+  function scrollToSection(id) { const el = $(id); if (el) { const v = $('view'); v.scrollTop = Math.max(0, el.getBoundingClientRect().top - v.getBoundingClientRect().top + v.scrollTop - 12); } }
   // เปลี่ยนธีม (กดเลือกเอง หรือเครื่องสลับโหมดตอนเปิดแอปค้างอยู่) → ใช้ชุดสีหมวดหมู่ให้ตรงแล้ววาดใหม่
   window.addEventListener('themechange', () => { CAT = isDark() ? CAT_DARK : CAT_LIGHT; TINT = isDark() ? TINT_DARK : TINT_LIGHT; if (typeof render === 'function' && document.getElementById('view')) render(); });
   window.addEventListener('hashchange', () => {
@@ -820,7 +867,7 @@
     ui.repJump = false;
     // จำว่าเปิดหน้ารายละเอียดมาจากไหน เพื่อกลับไปที่เดิมหลังตอบ "ใช้ต่อ/จะยกเลิก"
     if (next.name === 'item' && ['home', 'calendar', 'report'].indexOf(prev.name) >= 0) ui.itemFrom = prev.name === 'home' ? '#/' : '#/' + prev.name;
-    closeOverlay(); render(); $('view').scrollTop = 0; $('view').focus({ preventScroll: true });
+    closeOverlay(); render(); if (next.name !== 'soon' && next.name !== 'all') $('view').scrollTop = 0; $('view').focus({ preventScroll: true });
     if (ui.budgetAlert) showBudgetAlert();
     maybePayPrompt();
   });
@@ -830,15 +877,16 @@
   // ภาพประกอบเป็นตัวอย่างสมมติ ไม่ดึงข้อมูลผู้ใช้ และใช้สีคงที่ (การ์ดขาวบนพื้นมืด) ให้อ่านชัดทั้งธีมสว่าง/มืด
   const TOUR_KEY = 'swtour-v1';
   const TOUR_SLIDES = [
+    { t: 'สวัสดีครับ ลุงเตือนเอง', d: 'ลุงจะแก่แล้ว แต่เรื่องวันจ่ายเงิน ลุงจำแม่นนะ! ลุงจะคอยบอกว่าอะไรกำลังจะหักเงิน จะได้ใช้จ่ายอย่างมีระบบ', art: '<img class="tr-lung" src="icons/lung-card.webp" alt="">' },
     { t: 'รู้ก่อนโดนหักเงิน', d: 'จดไว้แป๊บเดียว แอปจะบอกว่าอะไรกำลังจะหักเงิน และอีกกี่วัน',
-      art: '<div class="tr-row"><div class="tr-up" style="background:#E6F0FD;color:#1A5FB4"><span class="tr-bd now">พรุ่งนี้</span><span class="tr-ic">' + icon('c_entertainment') + '</span><span class="tr-nm">ดูหนังออนไลน์</span><span class="tr-am">฿419</span></div>' +
-        '<div class="tr-up" style="background:#FFEDE3;color:#B4430B"><span class="tr-bd">อีก 5 วัน</span><span class="tr-ic">' + icon('c_music') + '</span><span class="tr-nm">ฟังเพลง</span><span class="tr-am">฿129</span></div></div>' +
+      art: '<div class="tr-row"><div class="tr-up" style="background:#DDEFE8;color:#145B58"><span class="tr-bd now">พรุ่งนี้</span><span class="tr-ic">' + icon('c_entertainment') + '</span><span class="tr-nm">ดูหนังออนไลน์</span><span class="tr-am">฿419</span></div>' +
+        '<div class="tr-up" style="background:#FBEBCB;color:#6B4300"><span class="tr-bd">อีก 5 วัน</span><span class="tr-ic">' + icon('c_music') + '</span><span class="tr-nm">ฟังเพลง</span><span class="tr-am">฿129</span></div></div>' +
         '<span class="tr-ring" style="right:14px;top:6px">' + icon('bell') + '</span>' },
     { t: 'จดง่าย แค่ไม่กี่วินาที', d: 'กด + เลือกบริการยอดนิยม ใส่ราคากับวันหัก เสร็จเลย จะผ่อนเป็นงวดหรือตั้งวันสิ้นสุดก็ได้',
       art: '<div class="tr-card"><div class="tr-chips"><span class="on">ดูหนัง</span><span>ฟังเพลง</span><span>เก็บไฟล์</span></div><div class="tr-field"><small>ราคา</small><b>฿199</b></div><div class="tr-field"><small>วันหักเงิน</small><b>สิ้นเดือน (ทุกเดือน)</b></div></div>' +
         '<span class="tr-fab">' + icon('plus') + '</span>' },
     { t: 'ดูเลยว่าเดือนนี้เสียเท่าไร', d: 'รวมยอดให้เสร็จ แยกตามหมวด และเทียบกับงบที่ตั้งไว้',
-      art: '<div class="tr-card tr-hero"><small>เดือนนี้ต้องจ่าย</small><b class="big">฿1,248</b><small class="ok">เหลือ ฿752 จากงบ ฿2,000</small><div class="tr-stack"><i style="flex:5;background:#257de0"></i><i style="flex:3;background:#f47230"></i><i style="flex:2;background:#00b894"></i></div><div class="tr-leg"><span><i style="background:#257de0"></i>บันเทิง</span><span><i style="background:#f47230"></i>เพลง</span><span><i style="background:#00b894"></i>คลาวด์</span></div></div>' },
+      art: '<div class="tr-card tr-hero"><small>เดือนนี้ต้องจ่าย</small><b class="big">฿1,248</b><small class="ok">เหลือ ฿752 จากงบ ฿2,000</small><div class="tr-stack"><i style="flex:5;background:#145B58"></i><i style="flex:3;background:#E5A13A"></i><i style="flex:2;background:#6FD1B8"></i></div><div class="tr-leg"><span><i style="background:#145B58"></i>บันเทิง</span><span><i style="background:#E5A13A"></i>เพลง</span><span><i style="background:#6FD1B8"></i>คลาวด์</span></div></div>' },
     { t: 'เตือนถึงมือถือ', d: 'ส่งเข้าปฏิทินมือถือ แล้วปฏิทินจะเตือนก่อนวันหักเงินให้ แม้ไม่ได้เปิดแอป',
       art: '<div class="tr-card"><div class="tr-week"><span>อา</span><span>จ</span><span>อ</span><span>พ</span><span>พฤ</span><span>ศ</span><span>ส</span><em>12</em><em>13</em><em class="mk">14</em><em>15</em><em class="hit">16</em><em>17</em><em>18</em></div><div class="tr-alarm">' + icon('bell', 's') + '<span>เตือนล่วงหน้า · หัก ฿419 วันที่ 16</span></div></div>' },
     { t: 'ยกเลิกก่อนโดนหักอีก', d: 'ติดป้าย “จะยกเลิก” แล้วดูว่าประหยัดได้ปีละเท่าไร ข้อมูลอยู่ในเครื่องคุณ ไม่ต้องสมัครบัญชี',
@@ -890,14 +938,15 @@
 
   // ---------- ยืนยันการจ่าย (ถึงกำหนด → เด้งถาม "จ่ายแล้วหรือยัง") ----------
   // เด้งตอนเปิดแอป (วันละครั้งต่อการเปิด) ไม่ใช่แจ้งเตือนของระบบ: เว็บแอปที่ปิดอยู่เด้งเองไม่ได้ถ้าไม่มีเซิร์ฟเวอร์ ; ตอนปิดแอปให้ใช้ปฏิทินมือถือ (.ics)
-  const PAY_MASCOT = '<span class="cat" style="background:var(--tint);color:var(--accent-d)">' + icon('bell') + '</span>'; // PAY_MASCOT: build-line.js สลับเป็นรูปลุงเตือน
+  const PAY_MASCOT = '<img class="paymas" src="icons/icon-192.png" alt="" width="52" height="52">'; // PAY_MASCOT: build-line.js สลับเป็นรูปลุงเตือน
   const payRows = () => state.readOnly ? [] : L.payAlerts(state.items, today());
   // หัวข้อ: ถ้ามีทั้งถึงกำหนดและใกล้ถึงกำหนดให้บอกทั้งคู่
   const payHead = rows => { const near = rows.filter(r => r.late < 0).length; return near === 0 ? 'ถึงกำหนดจ่าย' : near === rows.length ? 'ใกล้ถึงกำหนดจ่าย' : 'ถึงกำหนดและใกล้ถึงกำหนดจ่าย'; };
-  const payMini = x => { const st = x.nxt && !x.cancelledAt && !x.ended ? L.payStatus(x, x.nxt, today()) : 'na'; return st === 'paid' ? '<span class="pill keep">จ่ายแล้ว</span>' : st === 'due' || st === 'upcoming' ? '<span class="pill unpaid">ยังไม่จ่าย</span>' : ''; };
+  const unpaidCls = d => { const n = L.daysBetween(today(), d); return n < 0 ? 'late' : urg(n) === 'warm' ? '' : urg(n); };
+  const payMini = x => { const st = x.nxt && !x.cancelledAt && !x.ended ? L.payStatus(x, x.nxt, today()) : 'na'; return st === 'paid' ? '<span class="pill keep">' + icon('check', 's') + 'จ่ายแล้ว</span>' : st === 'due' || st === 'upcoming' ? '<span class="pill unpaid ' + unpaidCls(x.nxt) + '">ยังไม่จ่าย</span>' : ''; };
   function payRow(r) {
     const x = r.item;
-    return '<div class="srow">' + catTile(x.category, true) + '<a class="main" href="#/item/' + esc(x.id) + '"><span class="name">' + esc(x.name) + '</span><span class="xs mute">' + money(x.amount) + '</span>' + (r.late < 0 ? '<span class="pills"><span class="pill unpaid">ยังไม่จ่าย · ' + (r.late === -1 ? 'พรุ่งนี้' : 'อีก ' + (-r.late) + ' วัน') + '</span></span>' : payPill('due', r.date, today())) + '</a>' + payBtn(x, r.date, r.late < 0 ? 'upcoming' : 'due') + '</div>';
+    return '<div class="srow">' + itemTile(x, true) + '<a class="main" href="#/item/' + esc(x.id) + '"><span class="name">' + esc(x.name) + '</span><span class="xs mute">' + money(x.amount) + '</span>' + (r.late < 0 ? '<span class="pills"><span class="pill unpaid ' + unpaidCls(r.date) + '">ยังไม่จ่าย · ' + (r.late === -1 ? 'พรุ่งนี้' : 'อีก ' + (-r.late) + ' วัน') + '</span></span>' : payPill('due', r.date, today())) + '</a>' + payBtn(x, r.date, r.late < 0 ? 'upcoming' : 'due') + '</div>';
   }
   // การ์ดบนหน้าแรก (ซ่อนเมื่อไม่มีรายการค้าง)
   function payCard() {
@@ -910,16 +959,16 @@
   }
   // ป้ายสถานะการจ่ายของรอบ (ใช้ทั้งปฏิทินและหน้ารายละเอียด) — ไม่พึ่งสีอย่างเดียว: มีข้อความกำกับเสมอ
   function payPill(st, d, t) {
-    if (st === 'paid') return '<span class="pills"><span class="pill keep">จ่ายแล้ว</span></span>';
-    if (st === 'due') { const late = L.daysBetween(d, t); return '<span class="pills"><span class="pill unpaid">ยังไม่จ่าย' + (late > 0 ? ' · เลย ' + late + ' วัน' : ' · วันนี้') + '</span></span>'; }
-    if (st === 'upcoming') return '<span class="pills"><span class="pill unpaid">ยังไม่ถึงกำหนด</span></span>';
+    if (st === 'paid') return '<span class="pills"><span class="pill keep">' + icon('check', 's') + 'จ่ายแล้ว</span></span>';
+    if (st === 'due') { const late = L.daysBetween(d, t); return '<span class="pills"><span class="pill unpaid ' + (late > 0 ? 'late' : 'hot') + '">ยังไม่จ่าย' + (late > 0 ? ' · เลย ' + late + ' วัน' : ' · วันนี้') + '</span></span>'; }
+    if (st === 'upcoming') return '<span class="pills"><span class="pill unpaid ' + unpaidCls(d) + '">ยังไม่ถึงกำหนด</span></span>';
     if (st === 'unrecorded') return '<span class="pills"><span class="pill">ก่อนเริ่มบันทึก</span></span>';
     return '';
   }
   function payBtn(it, d, st) {
     if (st === 'na' || state.readOnly) return '';
     const on = st === 'paid';
-    return '<button type="button" class="savebtn pbtn' + (on ? '' : ' off') + '" data-act="' + (on ? 'payUntick' : 'payTick') + '" data-id="' + esc(it.id) + '" data-d="' + esc(d) + '" aria-pressed="' + on + '" aria-label="' + esc((on ? 'จ่ายแล้ว แตะเพื่อยกเลิก: ' : 'ติ๊กว่าจ่ายแล้ว: ') + it.name + ' ' + shortDate(d)) + '">' + (on ? icon('check', 's') + 'จ่ายแล้ว' : '<span class="ck" aria-hidden="true"></span>' + 'จ่ายเงิน') + '</button>';
+    return '<button type="button" class="savebtn pbtn' + (on ? '' : ' off' + (L.daysBetween(today(), d) < 0 ? ' late' : '')) + '" data-act="' + (on ? 'payUntick' : 'payTick') + '" data-id="' + esc(it.id) + '" data-d="' + esc(d) + '" aria-pressed="' + on + '" aria-label="' + esc((on ? 'จ่ายแล้ว แตะเพื่อยกเลิก: ' : 'ติ๊กว่าจ่ายแล้ว: ') + it.name + ' ' + shortDate(d)) + '">' + (on ? icon('check', 's') + 'จ่ายแล้ว' : '<span class="ck" aria-hidden="true"></span>' + 'จ่ายเงิน') + '</button>';
   }
   // การ์ดในหน้ารายละเอียด: ประวัติการจ่ายรายรอบ (6 รอบล่าสุด + รอบถัดไป) แตะสลับจ่ายแล้ว/ยังไม่จ่าย (ไว้แก้กรณีกดผิดหรือย้อนบันทึก)
   function payItemCard(it) {
@@ -1090,6 +1139,7 @@
       openOverlay('<h2 id="dlgT">เลือกหมวดหมู่</h2><div role="radiogroup" aria-labelledby="dlgT" class="catgrid">' + L.CATEGORY_KEYS.map(opt).join('') + opt('') + '</div><button class="btn ghost block" data-act="close">ปิด</button>');
     },
     catPick: el => { if (!ui.draft) return; ui.draft.category = el.dataset.v || null; ui.draft.catAuto = false; closeOverlay(); render(); },
+    svcMore: () => { ui.svcMore = !ui.svcMore; render(); },
     svcPick: el => { const d = ui.draft; if (!d) return; d.name = el.dataset.v; if (!d.category || d.catAuto) { d.category = el.dataset.c || null; d.catAuto = true; } render(); const a = $('f-amount'); if (a && !a.value) a.focus(); },
     formStatus: el => { ui.draft.status = el.dataset.v; render(); },
     formSaveOn: () => { const d = ui.draft; d.saveOn = !d.saveOn; if (d.saveOn && !Number(d.saveMonths)) d.saveMonths = saveDefault(d); render(); const s = $('f-saveMonths'); if (s) s.focus(); },
