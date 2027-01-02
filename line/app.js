@@ -480,6 +480,77 @@
       quick.map(k => tile(k, sel === k)).join('') + (extra ? tile(extra, true) : '') +
       '<button type="button" class="ctile" id="f-category" data-act="catOpen" aria-haspopup="dialog" aria-label="ดูหมวดหมู่ทั้งหมด"><span class="cat more">' + icon('c_other') + '</span><span class="cl">' + (extra ? 'หมวดอื่น' : 'ดูทั้งหมด') + '</span></button></div></div>';
   }
+  // บริการยอดนิยม: แตะแล้วเติมชื่อ + หมวดให้ (ไม่เติมราคา เพราะแพ็กเกจและราคาเปลี่ยนบ่อย) แล้วโฟกัสช่องราคาทันที
+  // เรียงตามหมวด (ดูหนัง → เพลง → คลาวด์ → งาน → เน็ต) แสดงเป็นตาราง 2 คอลัมน์ กว้างเท่ากัน พร้อมไอคอนหมวด
+  const SVC = [['Netflix', 'entertainment'], ['YouTube Premium', 'entertainment'], ['Disney+ Hotstar', 'entertainment'], ['Spotify', 'music'], ['iCloud+', 'cloud'], ['Google One', 'cloud'], ['ChatGPT', 'work'], ['Claude', 'work'], ['Canva', 'work'], ['อินเทอร์เน็ตบ้าน', 'telecom']];
+  const SVC_MORE = [['Max', 'entertainment'], ['Apple TV+', 'entertainment'], ['PlayStation Plus', 'entertainment'], ['Audible', 'entertainment'], ['Apple Music', 'music'], ['Dropbox', 'cloud'], ['Notion', 'work'], ['GitHub', 'work'], ['Figma', 'work'], ['Duolingo', 'learn']];
+  function svcPicker(d) {
+    if (d.id) return '';
+    const more = ui.svcMore || SVC_MORE.some(([n]) => n === d.name);
+    return '<div class="field" role="group" aria-labelledby="svl"><span id="svl" class="lbl">บริการยอดนิยม <span class="hint">· แตะเพื่อเติมชื่อและหมวด</span></span><div class="svcgrid">' +
+      (SVC.concat(more ? SVC_MORE : [])).map(([n, c]) => '<button type="button" class="svc' + (d.name === n ? ' on' : '') + '" data-act="svcPick" data-v="' + esc(n) + '" data-c="' + c + '" aria-pressed="' + (d.name === n) + '">' + (logoOf(n) ? brandTile(logoOf(n), true) : catTile(c, true)) + '<span>' + esc(n) + '</span></button>').join('') + '</div>' +
+      '<button type="button" class="btn tint block" data-act="svcMore" aria-expanded="' + more + '">' + (more ? 'ซ่อนบริการอื่น' : 'ดูบริการอื่น (' + SVC_MORE.length + ')') + '</button></div>';
+  }
+  // ---------- เก็บเงินล่วงหน้า (รายการรอบ 3 เดือน/ปี) ----------
+  const SAVE_MAX_UI = { quarter: 3, year: 12 };
+  const ymShort = ym => MONTHS_SHORT[+ym.slice(5) - 1] + ' ' + String(+ym.slice(0, 4) + 543).slice(2);
+  // ค่าเริ่มต้น: เริ่มเก็บตั้งแต่เดือนนี้จนถึงเดือนก่อนจ่าย (ไม่เกินเพดานของรอบ)
+  function saveDefault(d) {
+    const max = SAVE_MAX_UI[d.cycle], due = L.isValidISODate(d.date) ? L.nextCharge(d.date, d.cycle, today()) : null;
+    if (!due) return max;
+    const t = today(), diff = (+due.slice(0, 4) - +t.slice(0, 4)) * 12 + (+due.slice(5, 7) - +t.slice(5, 7));
+    return Math.max(1, Math.min(max, diff));
+  }
+  function saveHintText(d) {
+    const amt = Number(String(d.amount).replace(/[,\s฿]/g, ''));
+    const p = L.savingPlan({ cycle: d.cycle, date: d.date, amount: isFinite(amt) ? amt : 0, saveMonths: Number(d.saveMonths), savedMonths: [] }, today());
+    if (!p) return 'ใส่วันหักตั้งต้นก่อน แอปจะคำนวณยอดเก็บต่อเดือนให้';
+    return 'เก็บ ' + ymShort(p.months[0]) + (p.n > 1 ? ' – ' + ymShort(p.months[p.n - 1]) : '') + (amt > 0 ? ' · เดือนละ ' + money(p.per, 0) : '') + ' · จ่าย ' + L.fmtThai(p.due);
+  }
+  function saveField(d) {
+    const max = SAVE_MAX_UI[d.cycle]; if (!max) return '';
+    if (d.saveOn && (!Number(d.saveMonths) || Number(d.saveMonths) > max)) d.saveMonths = Math.min(Number(d.saveMonths) || saveDefault(d), max);
+    let opts = ''; for (let i = 1; i <= max; i++) opts += '<option value="' + i + '"' + (Number(d.saveMonths) === i ? ' selected' : '') + '>' + i + ' เดือน</option>';
+    return '<div class="switchrow"><div style="display:flex;flex-direction:column"><span id="svOnL" class="lbl">เก็บเงินล่วงหน้า</span><span class="xs mute">แบ่งเก็บทุกเดือน ให้มีเงินพอตอนถึงวันจ่าย</span></div><button type="button" class="sw" role="switch" aria-checked="' + !!d.saveOn + '" aria-labelledby="svOnL" data-act="formSaveOn"><span></span></button></div>' +
+      (d.saveOn ? '<div class="field"><label for="f-saveMonths">เก็บกี่เดือนก่อนถึงวันจ่าย</label><select id="f-saveMonths" data-f="saveMonths">' + opts + '</select><span class="dayhint" id="saveHint" aria-live="polite">' + esc(saveHintText(d)) + '</span></div>' : '');
+  }
+  function dayHintText(date) {
+    if (!L.isValidISODate(date)) return 'เลือกวันที่ที่ถูกหักเงินในแต่ละเดือน';
+    const n = L.nextCharge(date, 'month', today());
+    return (L.parseISO(date).d === 31 ? 'หักทุกสิ้นเดือน · ' : '') + 'หักครั้งถัดไป ' + L.fmtThai(n) + ' · ' + whenText(L.daysUntil(n, today()));
+  }
+  // รายเดือน (ส่วนใหญ่) เลือกแค่ "วันที่ของเดือน" ; รอบอื่นยังใช้ปฏิทินเต็มเพราะต้องรู้เดือน/วันในสัปดาห์
+  function dateField(d) {
+    const req = ' <span style="color:var(--bad)">*</span>';
+    if (d.cycle === 'day') return '<div class="field"><label for="f-date">เริ่มหักตั้งแต่วันที่' + req + ' <span class="hint">· หักทุกวันนับจากวันนี้</span></label><input id="f-date" data-f="date" type="date" value="' + esc(d.date) + '"></div>';
+    if (d.cycle !== 'month') return '<div class="field"><label for="f-date">วันหักตั้งต้น' + req + ' <span class="hint">· ใส่ครั้งถัดไปหรือครั้งล่าสุดก็ได้</span></label><input id="f-date" data-f="date" type="date" value="' + esc(d.date) + '"></div>';
+    const cur = L.isValidISODate(d.date) ? L.parseISO(d.date).d : 0;
+    let opts = '<option value=""' + (cur ? '' : ' selected') + '>เลือกวัน</option>';
+    opts += '<option value="31"' + (cur === 31 ? ' selected' : '') + '>สิ้นเดือน (ทุกเดือน)</option>'; // 31 = วันสุดท้ายของเดือนนั้นๆ (ก.พ. 28/29, เม.ย. 30) ตามตรรกะ clamp ของ addMonths
+    for (let i = 1; i <= 30; i++) opts += '<option value="' + i + '"' + (cur === i ? ' selected' : '') + '>' + i + '</option>';
+    return '<div class="field"><label for="f-day">หักทุกวันที่' + req + '</label><select id="f-day" data-f="day">' + opts + '</select><span class="dayhint" id="dayHint" aria-live="polite">' + esc(dayHintText(d.date)) + '</span></div>';
+  }
+  // สิ้นสุด (ไม่บังคับ): เลือกทีละแบบ — ไม่มีกำหนด (หักไปเรื่อยๆ) / ถึงวันที่ / ผ่อนเป็นงวด ; โชว์เฉพาะช่องของแบบที่เลือก ฟอร์มจึงไม่รก
+  function instHintText(d) {
+    const n = parseInt(d.instTotal, 10), p = parseInt(d.instPaid || '0', 10) || 0;
+    if (!(n >= 1)) return 'ใส่จำนวนงวดทั้งหมด แอปจะนับงวดที่เหลือให้';
+    if (p < 0 || p >= n) return 'จ่ายแล้วต้องน้อยกว่าจำนวนงวดทั้งหมด';
+    const end = L.isValidISODate(d.date) ? L.endDateForRemaining(d.date, d.cycle, today(), n - p) : null;
+    if (!end) return 'ใส่วันหักก่อน แอปจะคำนวณงวดสุดท้ายให้';
+    const amt = Number(String(d.amount).replace(/[,\s฿]/g, ''));
+    return 'เหลือ ' + (n - p) + ' งวด · งวดสุดท้าย ' + L.fmtThai(end) + (amt > 0 ? ' · อีก ' + money(amt * (n - p), 0) : '');
+  }
+  const endHintText = d => d.endDate ? 'หักครั้งสุดท้ายไม่เกินวันที่ ' + L.fmtThai(d.endDate) : 'เลือกวันที่หักครั้งสุดท้าย';
+  function endField(d) {
+    const seg = '<div class="segp" role="group" aria-label="การสิ้นสุด">' + [['none', 'ไม่มีกำหนด'], ['date', 'ถึงวันที่'], ['inst', 'ผ่อนเป็นงวด']].map(([k, l]) =>
+      '<button type="button" data-act="endMode" data-v="' + k + '" aria-pressed="' + (d.endMode === k) + '">' + l + '</button>').join('') + '</div>';
+    let body;
+    if (d.endMode === 'date') body = '<input id="f-endDate" data-f="endDate" type="date" value="' + esc(d.endDate) + '"' + (L.isValidISODate(d.date) ? ' min="' + esc(d.date) + '"' : '') + ' aria-label="วันสิ้นสุด"><span class="dayhint" id="endHint" aria-live="polite">' + esc(endHintText(d)) + '</span>';
+    else if (d.endMode === 'inst') body = '<div class="grid2" style="gap:12px"><div class="field"><label for="f-instTotal">ผ่อนทั้งหมด (งวด)</label><input id="f-instTotal" class="mono" data-f="instTotal" type="text" inputmode="numeric" maxlength="3" placeholder="12" value="' + esc(d.instTotal) + '"></div>' +
+      '<div class="field"><label for="f-instPaid">จ่ายแล้ว (งวด)</label><input id="f-instPaid" class="mono" data-f="instPaid" type="text" inputmode="numeric" maxlength="3" placeholder="0" value="' + esc(d.instPaid) + '"></div></div><span class="dayhint" id="instHint" aria-live="polite">' + esc(instHintText(d)) + '</span>';
+    else body = '<span class="dayhint" id="endHint">หักไปเรื่อยๆ ไม่มีวันหมดอายุ</span>';
+    return '<div class="field" role="group" aria-labelledby="enl"><span id="enl" class="lbl">สิ้นสุด <span class="hint">· ไม่บังคับ</span></span>' + seg + body + '</div>';
+  }
   // แก้ราคาตอนแก้ไขรายการ: ถามเฉพาะตอนราคาเปลี่ยนจริง ว่าเป็นการขึ้น/ลดราคา (บันทึกประวัติ) หรือแค่แก้คำผิด
   function priceNoteHtml(d) {
     const prev = d.id ? findItem(d.id) : null; if (!prev || String(d.amount).trim() === '') return '';
