@@ -507,6 +507,13 @@ body.tour-open { overflow: hidden; }
 .helpleg > div { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .helpleg .pill { min-width: 92px; text-align: center; }
 
+/* empty states with the mascot; live logo beside the name field */
+.emptymas { display: block; margin: 0 auto 10px; width: 72px; height: 72px; border-radius: 22px; background: #DDEFE8; object-fit: contain; padding: 4px; }
+.namerow { display: flex; align-items: center; gap: 10px; }
+.namerow input { flex: 1; min-width: 0; }
+.nlogo:empty { display: none; }
+.nlogo .cat { flex: none; }
+
 
 /* ---------- เวอร์ชันไลน์ (ต่อท้าย app.css โดย build-line.js) ---------- */
 .lineta { width: 100%; min-height: 120px; max-height: 38vh; resize: vertical; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); color: var(--ink); font: 12px/1.45 ui-monospace, Consolas, monospace; }

@@ -506,3 +506,10 @@ body.tour-open { overflow: hidden; }
 .helpleg { display: flex; flex-direction: column; gap: 8px; }
 .helpleg > div { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .helpleg .pill { min-width: 92px; text-align: center; }
+
+/* empty states with the mascot; live logo beside the name field */
+.emptymas { display: block; margin: 0 auto 10px; width: 72px; height: 72px; border-radius: 22px; background: #DDEFE8; object-fit: contain; padding: 4px; }
+.namerow { display: flex; align-items: center; gap: 10px; }
+.namerow input { flex: 1; min-width: 0; }
+.nlogo:empty { display: none; }
+.nlogo .cat { flex: none; }
